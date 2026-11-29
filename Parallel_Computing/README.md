@@ -8,9 +8,9 @@ Nvidia, AMD, or Apple Silicon.
 
 ## Lessons
 
-- [1. Basics of Parallel Computing](lessons/01-intro.md)
-- [2. What does one CPU core do?](lessons/02-processor-basics.md)
-- [3. Give two CPU threads different ranges](lessons/03-cpu-threads.md)
+- [1. Basics of Parallel Computing](Lessons/01-intro.md)
+- [2. What does one CPU core do?](Lessons/02-processor-basics.md)
+- [3. Give two CPU threads different ranges](Lessons/03-cpu-threads.md)
 
 **Upcoming lessons**
 

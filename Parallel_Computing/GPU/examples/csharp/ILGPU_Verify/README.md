@@ -50,7 +50,7 @@ Update the expected result in `Program.cs` if you change the computation. The or
 
 ## Build the student ZIP
 
-From `Parallel Computing/GPU/examples/csharp` in the course checkout, run the packaging script on macOS or Linux.
+From `Parallel_Computing/GPU/examples/csharp` in the course checkout, run the packaging script on macOS or Linux.
 
 ```sh
 ./build-student-zip.sh
