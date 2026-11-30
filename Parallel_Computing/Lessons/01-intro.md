@@ -151,10 +151,6 @@ public class SensorBenchmarks
 Predict how **time per sample** will change across 100, 100,000 and 10,000,000 samples. The three float arrays
 span about 120 MB in the largest case.
 
-@TODO: we were asking "How might that change the cost of a pass compared with inputs that fit in cache?" but we haven't
-said what a "cache" is yet. We can refer to the CS149 lecture, I think the first one. Need to check, and figure out
-where to introduce that. I feel like it's not right here.
-
 BenchmarkDotNet calls `SetUp` to generate the inputs and allocate the output before measurement. Each timed call to
 `Serial` is one complete pass over those arrays. Keep that boundary when you compare implementations later.
 
