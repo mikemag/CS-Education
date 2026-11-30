@@ -5,7 +5,7 @@ one instruction stream.
 
 Now we're going to give two software threads their own ranges of the same recording. Before you run anything, write
 down which of the three Lesson 1 lengths you think will be the first to benefit, and why. We'll try a hand split,
-then give .NET one reading at a time or a whole range. Lemme know how your guess holds up.
+then give .NET one sample at a time or a whole range. Lemme know how your guess holds up.
 
 ## What does a CPU thread own?
 
@@ -72,7 +72,7 @@ algorithm it's easy to introduce even more bugs. What if we get the bounds wrong
 wicked-fast impl that's only fast because it does half the work!
 
 Add this ordinary method inside `SensorBenchmarks`. Save a copy of the serial answer, then fill the destination with
-`NaN` before each candidate runs. If a candidate skips the last reading of an odd-length array, the last slot will still
+`NaN` before each candidate runs. If a candidate skips the last sample of an odd-length array, the last slot will still
 hold `NaN` and the check will fail.
 
 ```csharp
@@ -93,7 +93,7 @@ public void CheckResults()
 ```
 
 In `Program.cs`, insert these lines just before your existing `BenchmarkSwitcher` call. The odd lengths test the hand
-split. Later, 63, 64 and 65 will test a partial chunk, an exact chunk and a one-reading tail. Keep Lesson 1's
+split. Later, 63, 64 and 65 will test a partial chunk, an exact chunk and a one-sample tail. Keep Lesson 1's
 generated-data check as an independent check on the serial range method.
 
 ```csharp
@@ -145,13 +145,13 @@ Short run above with `--filter "*Serial" "*ParallelFor*"`. Surprising?
 
 ## How much work belongs in one `Parallel.For` iteration?
 
-`ParallelForTwo` gives the loop body one reading per call. What would happen if it received, I don't know, 64 readings
+`ParallelForTwo` gives the loop body one sample per call. What would happen if it received, I don't know, 64 samples
 per call? At length 130, that would take three calls to `TransformRange`, covering indices `[0, 64)`, `[64, 128)` and
 `[128, 130)`. Those are three **chunks**. With the cap still set to two, a worker can process several chunks over the
 course of the loop.
 
 Add these members to `SensorBenchmarks`. This time the `Parallel.For` index is a **chunk number**. Multiplying it by the
-chunk size gives the first reading in that chunk. Work out the bounds of the last chunk by hand before you run the code.
+chunk size gives the first sample in that chunk. Work out the bounds of the last chunk by hand before you run the code.
 
 ```csharp
 private void TransformInChunks(int chunkSize)
@@ -175,10 +175,10 @@ private void TransformInChunks(int chunkSize)
 ```
 
 Add the four chunk methods to `candidates`. Predict which sizes will leave enough chunks for two workers at each
-recording length. A larger chunk spreads the cost of each loop-body call across more readings, but leaves fewer chunks
-to share. At 100,000 readings, `Chunk5Million` puts the entire recording in one chunk. At 10,000,000 it produces two
+recording length. A larger chunk spreads the cost of each loop-body call across more samples, but leaves fewer chunks
+to share. At 100,000 samples, `Chunk5Million` puts the entire recording in one chunk. At 10,000,000 it produces two
 equal ranges, exactly the split in `TwoThreads`. The TPL can group iterations internally in either version. The chunk
-size here controls how many readings *your loop body* processes per call.
+size here controls how many samples *your loop body* processes per call.
 
 What if we had to do different work for each index, and what if we get unlucky and end up with all the data which takes
 longer to process in the same chunk?
@@ -190,7 +190,7 @@ time to split up work or recombine it, etc. They're by no means free.
 
 *And we only do this for efficiency, right?* So, for this problem, where do threads help and are they helping enough?
 
-For each version, what work happens once per recording, once per chunk, and once per reading?
+For each version, what work happens once per recording, once per chunk, and once per sample?
 
 1. **Collect a full run for the report** -- run `dotnet run -c Release -- --filter "*"` from `ParallelLab` outside a
    debugger.
@@ -226,12 +226,12 @@ valid!
 
 **How much did chunk size matter?** For each length, compare the four chunk means with `ParallelForTwo`. Divide the
 per-element mean by each chunk mean to get speedup over the per-element loop at the same cap. `Chunk1` shows what the
-range calculation and call to a one-reading loop cost together. Which chunk sizes gave a measurable improvement? Use the
-chunk counts to explain where a larger chunk left too little work for a second worker. At 10,000,000 readings, compare
+range calculation and call to a one-sample loop cost together. Which chunk sizes gave a measurable improvement? Use the
+chunk counts to explain where a larger chunk left too little work for a second worker. At 10,000,000 samples, compare
 `Chunk5Million` with `TwoThreads` as well. Both give the same two ranges to the same scalar loop. Is the timing
 difference large relative to the measured spread?
 
-Keep the range method. In Lesson 4, you'll try to make one worker process several readings per
+Keep the range method. In [Lesson 4](04-cpu-simd.md), you'll try to make one worker process several samples per
 instruction, then combine that change with the two-thread split.
 
 <details>

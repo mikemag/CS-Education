@@ -67,7 +67,8 @@ mechanisms on CPUs. *There be dragons...* big, scary, largely unnecessary dragon
 
 ## Build the serial reference
 
-Suppose two sensors produce one reading each per second, and we're given a long record of readings. For each index `i`,
+Suppose two sensors each take one measurement per second. Each measurement is a *sample*.
+We'll call the full set of samples from both sensors a *recording*. For each index `i`,
 compute `z[i] = 2 * x[i] + y[i]`. We'll call this operation *mapping*, where we transform independent elements of inputs
 to produce a new output. This is a common pattern we'll see over and over. One core will process the whole
 recording today. In Lesson 3 you'll hand different ranges of the same recording to different workers. Later we may hand
@@ -83,7 +84,7 @@ dotnet add package BenchmarkDotNet --version 0.15.8
 ```
 
 Use the following `Program.cs`. The two generated streams repeat at different periods, so you can reproduce any
-expected reading from its index. The first pass checks a whole recording before the benchmarks start.
+expected sample from its index. The first pass checks a whole recording before the benchmarks start.
 
 ```csharp
 using System.Runtime.CompilerServices;
@@ -91,26 +92,26 @@ using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Running;
 
 const int sampleLength = 100_003;
-float[] x = SensorMap.Readings(sampleLength, 17);
-float[] y = SensorMap.Readings(sampleLength, 7);
+float[] x = SensorMap.Samples(sampleLength, 17);
+float[] y = SensorMap.Samples(sampleLength, 7);
 float[] z = new float[sampleLength];
 Array.Fill(z, float.NaN);
 SensorMap.TransformRange(x, y, z, 2, 0, sampleLength);
 for (int i = 0; i < sampleLength; i++)
     if (z[i] != 2 * (i % 17) + i % 7)
-        throw new Exception($"Incorrect reading at index {i}.");
-Console.WriteLine($"Verified {sampleLength:N0} readings.");
+        throw new Exception($"Incorrect sample at index {i}.");
+Console.WriteLine($"Verified {sampleLength:N0} samples.");
 
 BenchmarkSwitcher.FromTypes([typeof(SensorBenchmarks)]).Run(args);
 
 public static class SensorMap
 {
-    public static float[] Readings(int length, int period)
+    public static float[] Samples(int length, int period)
     {
-        var readings = new float[length];
-        for (int i = 0; i < readings.Length; i++)
-            readings[i] = i % period;
-        return readings;
+        var samples = new float[length];
+        for (int i = 0; i < samples.Length; i++)
+            samples[i] = i % period;
+        return samples;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -135,8 +136,8 @@ public class SensorBenchmarks
     [GlobalSetup]
     public void SetUp()
     {
-        x = SensorMap.Readings(Length, 17);
-        y = SensorMap.Readings(Length, 7);
+        x = SensorMap.Samples(Length, 17);
+        y = SensorMap.Samples(Length, 7);
         z = new float[Length];
     }
 
@@ -147,7 +148,7 @@ public class SensorBenchmarks
 
 ## Measure one complete transform
 
-Predict how **time per reading** will change across 100, 100,000 and 10,000,000 readings. The three float arrays
+Predict how **time per sample** will change across 100, 100,000 and 10,000,000 samples. The three float arrays
 span about 120 MB in the largest case.
 
 @TODO: we were asking "How might that change the cost of a pass compared with inputs that fit in cache?" but we haven't
@@ -187,10 +188,10 @@ conclusion follows from the numbers.
    from its index.
 3. **Results.** Include the three rows with their units. **Mean** estimates elapsed time per full transform. **StdDev**
    describes the spread of the measured times. **Error** is the half-width of BenchmarkDotNet's default 99.9% confidence
-   interval for the mean. Add an **ns per reading** column by converting each mean to nanoseconds and dividing by its
-   own length. For example, a hypothetical 40 µs for 100,000 readings gives 40,000 / 100,000 = 0.40 ns per reading.
-4. **Interpretation and next test.** Cite two rows and say whether time per reading changed as you predicted. Convert
-   StdDev to ns per reading the same way. Is the change large relative to the spread within each row? If the pattern is
+   interval for the mean. Add an **ns per sample** column by converting each mean to nanoseconds and dividing by its
+   own length. For example, a hypothetical 40 µs for 100,000 samples gives 40,000 / 100,000 = 0.40 ns per sample.
+4. **Interpretation and next test.** Cite two rows and say whether time per sample changed as you predicted. Convert
+   StdDev to ns per sample the same way. Is the change large relative to the spread within each row? If the pattern is
    unclear or BenchmarkDotNet flags noisy measurements, repeat under comparable conditions and keep both summaries.
    Distinguish what you observed from a possible cause you could test.
 

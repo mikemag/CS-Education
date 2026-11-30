@@ -3,15 +3,15 @@ using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Running;
 
 const int sampleLength = 100_003;
-float[] x = SensorMap.Readings(sampleLength, 17);
-float[] y = SensorMap.Readings(sampleLength, 7);
+float[] x = SensorMap.Samples(sampleLength, 17);
+float[] y = SensorMap.Samples(sampleLength, 7);
 float[] z = new float[sampleLength];
 Array.Fill(z, float.NaN);
 SensorMap.TransformRange(x, y, z, 2, 0, sampleLength);
 for (int i = 0; i < sampleLength; i++)
     if (z[i] != 2 * (i % 17) + i % 7)
-        throw new Exception($"Incorrect reading at index {i}.");
-Console.WriteLine($"Verified {sampleLength:N0} readings.");
+        throw new Exception($"Incorrect sample at index {i}.");
+Console.WriteLine($"Verified {sampleLength:N0} samples.");
 
 foreach (int length in new[] { 0, 1, 5, 63, 64, 65, 1_003, 4_097, 5_000_001 })
 {
@@ -25,12 +25,12 @@ BenchmarkSwitcher.FromTypes([typeof(SensorBenchmarks)]).Run(args);
 
 public static class SensorMap
 {
-    public static float[] Readings(int length, int period)
+    public static float[] Samples(int length, int period)
     {
-        var readings = new float[length];
-        for (int i = 0; i < readings.Length; i++)
-            readings[i] = i % period;
-        return readings;
+        var samples = new float[length];
+        for (int i = 0; i < samples.Length; i++)
+            samples[i] = i % period;
+        return samples;
     }
 
     // Ask what "no inlining" is and why it is here!
@@ -56,8 +56,8 @@ public class SensorBenchmarks
     [GlobalSetup]
     public void SetUp()
     {
-        x = SensorMap.Readings(Length, 17);
-        y = SensorMap.Readings(Length, 7);
+        x = SensorMap.Samples(Length, 17);
+        y = SensorMap.Samples(Length, 7);
         z = new float[Length];
     }
 

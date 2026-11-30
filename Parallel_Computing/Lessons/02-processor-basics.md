@@ -174,8 +174,8 @@ just how slow memory is.
 
 1. For each Lesson 1 length (100, 100,000 and 10,000,000), calculate how many bytes the elements of all three arrays
    occupy together. Which cache in the table could hold the whole recording between benchmark passes? Which could still
-   help with adjacent readings even when the whole recording exceeds L3?
-2. Put those byte counts beside the **ns per reading** in your Lesson 1 report.
+   help with adjacent samples even when the whole recording exceeds L3?
+2. Put those byte counts beside the **ns per sample** in your Lesson 1 report.
 3. Capture the assembly that your CPU ran for the serial loop. Open up the results and look at the assembly for
    `TransformRange` (see below). You don't need to understand much of it, but I'd like you to see a real sequence of
    instructions, with branching, for a simple method you already know. Can you find the math in this function? Can you
