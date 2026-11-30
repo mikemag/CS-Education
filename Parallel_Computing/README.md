@@ -9,8 +9,8 @@ Nvidia, AMD, or Apple Silicon.
 ## Lessons
 
 - [1. Basics of Parallel Computing](Lessons/01-intro.md)
-- [2. What does one CPU core do?](Lessons/02-processor-basics.md)
-- [3. Give two CPU threads different ranges](Lessons/03-cpu-threads.md)
+- [2. CPU Cores, Instructions, and Caches](Lessons/02-processor-basics.md)
+- [3. CPU Threads](Lessons/03-cpu-threads.md)
 - [4. SIMD](Lessons/04-cpu-simd.md)
 - [4B. Advanced SIMD](Lessons/04b-advanced-simd.md)
 
@@ -38,9 +38,9 @@ outline to a more complete result.
 
 ## Student PRs
 
-I'm also hoping the students following them will help me improve them. I'd like each student to open at least one PR to
-improve a lesson. Fix something that wasn't clear, add something missing, add more useful links to other content online,
-etc.
+I'm also hoping the students following these lessons will help me improve them. I'd like each student to open at least
+one PR to improve a lesson. Fix something that wasn't clear, add something missing, add more useful links to other
+content online, etc.
 
 ## Setup
 

@@ -1,4 +1,4 @@
-# 3. Give two CPU threads different ranges
+# 3. CPU Threads
 
 Open `ParallelLab` and find the prediction in your Lesson 1 report. In [Lesson 2](02-processor-basics.md), you traced
 one instruction stream.

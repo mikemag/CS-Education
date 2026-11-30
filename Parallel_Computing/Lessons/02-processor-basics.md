@@ -1,4 +1,4 @@
-# 2. What does one CPU core do?
+# 2. CPU Cores, Instructions, and Caches
 
 In [Lesson 1, Intro](01-intro.md) you timed `z[i] = 2 * x[i] + y[i]` on one CPU core. But wht did that core actually do,
 and did it do just one thing at a time?
