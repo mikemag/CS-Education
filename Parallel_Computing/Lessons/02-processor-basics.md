@@ -189,16 +189,19 @@ In either case, build once with `dotnet build -c Release`. Then run the commands
 **macOS or Linux (Zsh or Bash)**
 
 ```sh
-DOTNET_JitDisasm='SensorMap:TransformRange' dotnet run -c Release --no-build -- --list flat > serial-asm.txt
+DOTNET_JitDisasm='SensorMap:TransformRange' DOTNET_JitStdOutFile=serial-asm.txt dotnet run -c Release --no-build -- --list flat
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
 $env:DOTNET_JitDisasm = 'SensorMap:TransformRange'
-dotnet run -c Release --no-build -- --list flat > serial-asm.txt
-Remove-Item Env:DOTNET_JitDisasm
+$env:DOTNET_JitStdOutFile = 'serial-asm.txt'
+dotnet run -c Release --no-build -- --list flat
+Remove-Item Env:DOTNET_JitDisasm, Env:DOTNET_JitStdOutFile
 ```
+
+The JIT appends to `serial-asm.txt`. Use a fresh filename for another capture. [Sample ARM64 listing](examples/01-intro/sample-serial-asm.txt)
 
 Now picture two cores, each walking half of the largest recording. Which work can they do independently? Which part of
 the memory system might both need at once? Bring that prediction and your original benchmark

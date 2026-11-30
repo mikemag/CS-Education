@@ -168,7 +168,7 @@ methods. Turning off tiered compilation gives us optimized code right away, and 
 
 ```sh
 dotnet build -c Release
-DOTNET_TieredCompilation=0 DOTNET_JitDisasm='SensorMap:*Range' dotnet run -c Release --no-build -- --list flat > simd-asm.txt
+DOTNET_TieredCompilation=0 DOTNET_JitDisasm='SensorMap:*Range' DOTNET_JitStdOutFile=simd-asm.txt dotnet run -c Release --no-build -- --list flat
 ```
 
 **Windows PowerShell**
@@ -177,9 +177,12 @@ DOTNET_TieredCompilation=0 DOTNET_JitDisasm='SensorMap:*Range' dotnet run -c Rel
 dotnet build -c Release
 $env:DOTNET_TieredCompilation = '0'
 $env:DOTNET_JitDisasm = 'SensorMap:*Range'
-dotnet run -c Release --no-build -- --list flat > simd-asm.txt
-Remove-Item Env:DOTNET_JitDisasm, Env:DOTNET_TieredCompilation
+$env:DOTNET_JitStdOutFile = 'simd-asm.txt'
+dotnet run -c Release --no-build -- --list flat
+Remove-Item Env:DOTNET_JitDisasm, Env:DOTNET_JitStdOutFile, Env:DOTNET_TieredCompilation
 ```
+
+The JIT appends to `simd-asm.txt`. Use a fresh filename for another capture. [Sample ARM64 listing](examples/04-cpu-simd/sample-simd-asm.txt)
 
 In `simd-asm.txt`, look for the arithmetic inside the loops. Here are two adds from one ARM64 run.
 
