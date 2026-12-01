@@ -1,16 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <ClassroomVersion>2.0.0-classroom.b6439a32.3</ClassroomVersion>
+    <KernelSource>Kernel.cs</KernelSource>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
+  <Import Project="tooling/ClassroomPackages.props" />
   <ItemGroup>
-    <Compile Include="Program.cs;Kernel.cs" />
-    <PackageReference Include="ILGPU" Version="$(ClassroomVersion)" />
-    <PackageReference Include="ILGPUC" Version="$(ClassroomVersion)"
-                      GeneratePathProperty="true" ExcludeAssets="build;buildTransitive" />
+    <ClassroomBackend Include="CPU;Metal" />
+    <ClassroomBackend Include="ROCm" BundleStamp="true" ExtraInputs="tooling/Stamp.hip" />
+    <EmbeddedResource Include="tooling/rocm/*.hsaco" LogicalName="ROCm.%(Filename).hsaco" />
+    <ClassroomBackend Include="Cuda" BundleStamp="true" ExtraInputs="tooling/Stamp.cu;tooling/Stamp.ptx" />
+    <ClassroomBackend Include="OpenCL" Options="--opencl-version 1.2" />
+    <Compile Include="Program.cs;Kernel.cs;ROCmStamp.cs" />
   </ItemGroup>
   <Import Project="tooling/CompileKernels.targets" />
+  <Target Name="IncludeRuntimeNotices" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <RuntimeNotice Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT;%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.TXT"
+                     Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RuntimeNotice)" DestinationFolder="$(PublishDir)/licenses/dotnet" />
+  </Target>
 </Project>

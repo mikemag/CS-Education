@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ClassroomVersion>2.0.0-classroom.b6439a32.4</ClassroomVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ILGPU" Version="$(ClassroomVersion)" />
+    <PackageReference Include="ILGPUC" Version="$(ClassroomVersion)"
+                      GeneratePathProperty="true" ExcludeAssets="build;buildTransitive" />
+  </ItemGroup>
+</Project>

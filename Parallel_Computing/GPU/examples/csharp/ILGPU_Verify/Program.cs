@@ -1,20 +1,28 @@
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using ILGPU;
 using ILGPU.Runtime;
 using ILGPU.Runtime.OpenCL;
+using ILGPU.Runtime.ROCm;
 
+ROCm.HipRuntime.EnableVersionedLibraries();
 using var context = Context.CreateDefault();
-var devices = context.Devices.ToArray();
-foreach (var device in devices)
+var devices = new List<Device>();
+var cpuDevices = new List<Device>();
+foreach (var device in context.Devices)
 {
+    if (device.AcceleratorType == AcceleratorType.CPU)
+        cpuDevices.Add(device);
+    else
+        devices.Add(device);
     var version = device is CLDevice cl ? $" | OpenCL C {cl.CVersion}" : "";
     Console.WriteLine($"FOUND {device.AcceleratorType} | {device.Name}{version}");
 }
 
+devices.AddRange(cpuDevices);
 int gpuPasses = 0, failures = 0;
 bool cpuPassed = false;
-foreach (var device in devices.OrderBy(d => d.AcceleratorType == AcceleratorType.CPU))
+foreach (var device in devices)
 {
     var type = device.AcceleratorType;
     if (device is CLDevice cl && (cl.DeviceType & CLDeviceType.CL_DEVICE_TYPE_GPU) == 0)
@@ -22,9 +30,9 @@ foreach (var device in devices.OrderBy(d => d.AcceleratorType == AcceleratorType
         Console.WriteLine($"SKIP  OpenCL | {device.Name} is not a GPU");
         continue;
     }
-    if (type == AcceleratorType.ROCm)
+    if (device is ROCmDevice amd && !ROCm.Stamp_CompiledKernel.HasImage(amd))
     {
-        Console.WriteLine($"SKIP  ROCm | {device.Name} | no native AMD image in this build");
+        Console.WriteLine($"SKIP  ROCm | {amd.Name} | no native image for {amd.Architecture}");
         continue;
     }
 
@@ -55,6 +63,11 @@ static void Verify(Accelerator accelerator)
     buffer.MemSetToZero();
     switch (accelerator.AcceleratorType)
     {
+        case AcceleratorType.ROCm:
+            var device = (ROCmDevice)accelerator.Device;
+            accelerator.LoadCompiledKernel(new ROCm.Stamp_CompiledKernel(ROCm.Stamp_CompiledKernel.Processor(device)));
+            ROCm.Probe.Launch(stream, buffer.View, count);
+            break;
         case AcceleratorType.Cuda: Cuda.Probe.Launch(stream, buffer.View, count); break;
         case AcceleratorType.OpenCL: OpenCL.Probe.Launch(stream, buffer.View, count); break;
         case AcceleratorType.Metal: Metal.Probe.Launch(stream, buffer.View, count); break;

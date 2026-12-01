@@ -1,0 +1,17 @@
+ILGPU GPU check
+
+Extract the whole zip. Open a terminal in the extracted folder and run
+
+    Windows PowerShell      .\ILGPU_Verify.exe
+    macOS or Linux          ./ILGPU_Verify
+
+The download includes .NET. Use your computer's normal graphics driver.
+Look for RUN with your GPU's name followed by PASS for the same backend.
+A passing GPU has computed and returned all 65,536 expected values.
+A summary of zero GPU runs passed means the verifier could not
+confirm GPU execution. Send your teacher the output and your OS and GPU model.
+
+The verifier tries CUDA (NVIDIA SM 8.0+), Metal, OpenCL, and native
+ROCm on devices exposed by your driver. AMD cards can report both an
+OpenCL and a ROCm result. A ROCm SKIP names a processor for which
+the download has no native image. The CPU check runs separately.
