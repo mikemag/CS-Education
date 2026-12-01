@@ -1,8 +1,9 @@
 ; Assembly listing for method SensorMap:TransformRange(float[],float[],float[],float,int,int) (Instrumented Tier0)
-; Emitting BLENDED_CODE for generic ARM64 - Apple
+; Emitting BLENDED_CODE for generic ARM64 on Apple
 ; Instrumented Tier0 code
 ; fp based frame
 ; fully interruptible
+; compiling with minopt
 
 G_M000_IG01:                ;; offset=0x0000
             stp     fp, lr, [sp, #-0x50]!
@@ -16,15 +17,15 @@ G_M000_IG01:                ;; offset=0x0000
             str     w4, [fp, #0x2C]
 
 G_M000_IG02:                ;; offset=0x0024
-            ldr     w0, [fp, #0x30]
-            str     w0, [fp, #0x28]
             mov     w0, #0x3E8
             str     w0, [fp, #0x18]
+            ldr     w0, [fp, #0x30]
+            str     w0, [fp, #0x28]
             b       G_M000_IG04
 
 G_M000_IG03:                ;; offset=0x0038
-            movz    x0, #0xD910
-            movk    x0, #0x7F2 LSL #16
+            movz    x0, #0x6878
+            movk    x0, #0xBA8 LSL #16
             movk    x0, #1 LSL #32
             bl      CORINFO_HELP_COUNTPROFILE32
             ldr     x0, [fp, #0x48]
@@ -78,8 +79,8 @@ G_M000_IG06:                ;; offset=0x00EC
             ldr     w1, [fp, #0x2C]
             cmp     w0, w1
             blt     G_M000_IG03
-            movz    x0, #0xD914
-            movk    x0, #0x7F2 LSL #16
+            movz    x0, #0x687C
+            movk    x0, #0xBA8 LSL #16
             movk    x0, #1 LSL #32
             bl      CORINFO_HELP_COUNTPROFILE32
 
@@ -89,35 +90,35 @@ G_M000_IG07:                ;; offset=0x010C
 
 G_M000_IG08:                ;; offset=0x0114
             bl      CORINFO_HELP_RNGCHKFAIL
-            brk_unix #0
+            brk     #0
 
 ; Total bytes of code 284
 
 ; Assembly listing for method SensorMap:TransformRange(float[],float[],float[],float,int,int) (Tier1-OSR)
-; Emitting BLENDED_CODE for generic ARM64 - Apple
+; Emitting BLENDED_CODE for generic ARM64 on Apple
 ; Tier1-OSR code
 ; OSR variant for entry point 0x15
 ; optimized code
-; optimized using Dynamic PGO
+; optimized using Synthesized PGO
 ; fp based frame
 ; fully interruptible
-; with Dynamic PGO: fgCalledCount is 1.680672
+; with Synthesized PGO: fgCalledCount is 1
 
 G_M000_IG01:                ;; offset=0x0000
             stp     fp, lr, [sp, #-0x10]!
             mov     fp, sp
-            ldp     x1, x0, [fp, #0x50]
+            ldp     x1, x3, [fp, #0x50]
             ldr     x2, [fp, #0x48]
-            ldr     s0, [fp, #0x44]
-            ldp     w3, w4, [fp, #0x38]
+            ldr     s16, [fp, #0x44]
+            ldp     w4, w0, [fp, #0x38]
 
 G_M000_IG02:                ;; offset=0x0018
-            cmp     w3, w4
+            cmp     w4, w0
             bge     G_M000_IG05
 
 G_M000_IG03:                ;; offset=0x0020
-            ldr     w5, [x0, #0x08]
-            add     x0, x0, #16
+            ldr     w5, [x3, #0x08]
+            add     x3, x3, #16
             add     x6, x1, #16
             add     x7, x2, #16
             align   [0 bytes for IG04]
@@ -126,22 +127,22 @@ G_M000_IG03:                ;; offset=0x0020
             align   [0 bytes]
 
 G_M000_IG04:                ;; offset=0x0030
-            cmp     w3, w5
+            cmp     w4, w5
             bhs     G_M000_IG06
-            mov     w8, w3
-            ldr     s16, [x0, x8, LSL #2]
-            fmul    s16, s16, s0
+            mov     w8, w4
+            ldr     s17, [x3, x8, LSL #2]
+            fmul    s17, s17, s16
             ldr     w9, [x1, #0x08]
-            cmp     w3, w9
+            cmp     w4, w9
             bhs     G_M000_IG06
-            ldr     s17, [x6, x8, LSL #2]
-            fadd    s16, s16, s17
+            ldr     s18, [x6, x8, LSL #2]
+            fadd    s17, s17, s18
             ldr     w9, [x2, #0x08]
-            cmp     w3, w9
+            cmp     w4, w9
             bhs     G_M000_IG06
-            str     s16, [x7, x8, LSL #2]
-            add     w3, w3, #1
-            cmp     w3, w4
+            str     s17, [x7, x8, LSL #2]
+            add     w4, w4, #1
+            cmp     w4, w0
             blt     G_M000_IG04
 
 G_M000_IG05:                ;; offset=0x0074
@@ -151,6 +152,6 @@ G_M000_IG05:                ;; offset=0x0074
 
 G_M000_IG06:                ;; offset=0x0080
             bl      CORINFO_HELP_RNGCHKFAIL
-            brk_unix #0
+            brk     #0
 
 ; Total bytes of code 136

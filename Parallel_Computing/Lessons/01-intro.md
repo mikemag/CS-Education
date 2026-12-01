@@ -74,11 +74,11 @@ to produce a new output. This is a common pattern we'll see over and over. One c
 recording today. In Lesson 3 you'll hand different ranges of the same recording to different workers. Later we may hand
 individual elements to cores in a GPU.
 
-Create a console project with a .NET 9 or newer SDK and add BenchmarkDotNet. We'll be benchmarking from the start,
+Create a console project with the .NET 10 SDK and add BenchmarkDotNet. We'll be benchmarking from the start,
 because again efficiency is the only reason to do this!
 
 ```sh
-dotnet new console -n ParallelLab
+dotnet new console -n ParallelLab -f net10.0
 cd ParallelLab
 dotnet add package BenchmarkDotNet --version 0.15.8
 ```

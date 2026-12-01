@@ -23,7 +23,7 @@ The [BenchmarkDotNet report](benchmark-results.md) contains all 12 cases and the
 
 ## Scalar and SIMD assembly
 
-In the [ARM64 assembly listing](sample-simd-asm.txt), compare `fadd v16.4s, v16.4s, v17.4s` in `VectorRange` with `fadd s16, s16, s17` in `TransformRange`. The first adds four pairs of floats at once.
+In the [ARM64 assembly listing](sample-simd-asm.txt), compare `fadd v17.4s, v17.4s, v18.4s` in `VectorRange` with `fadd s16, s16, s17` in `TransformRange`. The first adds four pairs of floats at once.
 
 Follow the [disassembly commands](../../04-cpu-simd.md#what-did-the-cpu-actually-execute) to generate the listing on your own CPU. The terminal prints the same checks and method names shown above.
 
@@ -34,13 +34,13 @@ Follow the [disassembly commands](../../04-cpu-simd.md#what-did-the-cpu-actually
 $ dotnet build -c Release
 Determining projects to restore...
   All projects are up-to-date for restore.
-  Lesson04 -> bin/Release/net9.0/Lesson04.dll
+  Lesson04 -> bin/Release/net10.0/Lesson04.dll
 
 Build succeeded.
     0 Warning(s)
     0 Error(s)
 
-Time Elapsed 00:00:00.42
+Time Elapsed 00:00:00.44
 ```
 
 </details>

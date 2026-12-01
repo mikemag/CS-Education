@@ -29,7 +29,7 @@ Follow the [disassembly commands](../../02-processor-basics.md#get-the-assembly-
 $ dotnet build -c Release
 Determining projects to restore...
   All projects are up-to-date for restore.
-  Lesson01 -> bin/Release/net9.0/Lesson01.dll
+  Lesson01 -> bin/Release/net10.0/Lesson01.dll
 
 Build succeeded.
     0 Warning(s)

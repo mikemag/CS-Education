@@ -1,131 +1,159 @@
 ; Assembly listing for method SensorMap:VectorRange(float[],float[],float[],float,int,int) (FullOpts)
-; Emitting BLENDED_CODE for generic ARM64 - Apple
+; Emitting BLENDED_CODE for generic ARM64 on Apple
 ; FullOpts code
 ; optimized code
 ; fp based frame
 ; fully interruptible
 ; No PGO data
-; 0 inlinees with PGO data; 1 single block inlinees; 4 inlinees without PGO data
+; 0 inlinees with PGO data; 1 single block inlinees; 3 inlinees without PGO data
 
 G_M000_IG01:                ;; offset=0x0000
-            stp     fp, lr, [sp, #-0x20]!
+            stp     fp, lr, [sp, #-0x10]!
             mov     fp, sp
-            stp     xzr, xzr, [fp, #0x10]
 
-G_M000_IG02:                ;; offset=0x000C
-            stp     s0, s0, [fp, #0x10]
-            stp     s0, s0, [fp, #0x18]
+G_M000_IG02:                ;; offset=0x0008
+            dup     v16.4s, v0.s[0]
             sub     w5, w4, #4
             cmp     w5, w3
-            blt     G_M000_IG05
+            blt     G_M000_IG04
             align   [0 bytes for IG03]
             align   [0 bytes]
             align   [0 bytes]
             align   [0 bytes]
 
-G_M000_IG03:                ;; offset=0x0020
+G_M000_IG03:                ;; offset=0x0018
             tbnz    w3, #31, G_M000_IG09
             ldr     w6, [x0, #0x08]
             sub     w7, w6, w3
             cmp     w7, #4
             blt     G_M000_IG09
             cmp     w3, w6
-            bhs     G_M000_IG10
-            add     x6, x0, #16
-            mov     w7, w3
-            lsl     x8, x7, #2
-            ldr     q16, [x6, x8]
-            ldr     w6, [x1, #0x08]
-            sub     w8, w6, w3
-            cmp     w8, #4
+            bhs     G_M000_IG12
+            add     x7, x0, #16
+            mov     w6, w3
+            lsl     x8, x6, #2
+            ldr     q17, [x7, x8]
+            ldr     w8, [x1, #0x08]
+            sub     w7, w8, w3
+            cmp     w7, #4
             blt     G_M000_IG09
-            ldr     q17, [fp, #0x10]
-            fmul    v16.4s, v17.4s, v16.4s
-            cmp     w3, w6
-            bhs     G_M000_IG10
-            add     x6, x1, #16
-            lsl     x8, x7, #2
-            ldr     q17, [x6, x8]
-            fadd    v16.4s, v16.4s, v17.4s
-            ldr     w6, [x2, #0x08]
-            cmp     w6, w3
-            bls     G_M000_IG08
-            sub     w6, w6, w3
-            cmp     w6, #4
-            blt     G_M000_IG07
-            add     x6, x2, #16
-            lsl     x7, x7, #2
-            str     q16, [x6, x7]
+            fmul    v17.4s, v16.4s, v17.4s
+            cmp     w3, w8
+            bhs     G_M000_IG12
+            add     x7, x1, #16
+            lsl     x8, x6, #2
+            ldr     q18, [x7, x8]
+            fadd    v17.4s, v17.4s, v18.4s
+            ldr     w8, [x2, #0x08]
+            cmp     w8, w3
+            bls     G_M000_IG10
+            sub     w8, w8, w3
+            cmp     w8, #4
+            blt     G_M000_IG11
+            add     x8, x2, #16
+            lsl     x7, x6, #2
+            str     q17, [x8, x7]
             add     w3, w3, #4
             cmp     w5, w3
             bge     G_M000_IG03
-            b       G_M000_IG05
-            align   [0 bytes for IG04]
-            align   [0 bytes]
-            align   [0 bytes]
-            align   [0 bytes]
 
-G_M000_IG04:                ;; offset=0x00B0
-            ldr     w6, [x0, #0x08]
-            cmp     w3, w6
-            bhs     G_M000_IG10
-            add     x5, x0, #16
-            mov     w6, w3
-            ldr     s16, [x5, x6, LSL #2]
-            fmul    s16, s16, s0
-            ldr     w5, [x1, #0x08]
-            cmp     w3, w5
-            bhs     G_M000_IG10
-            add     x5, x1, #16
-            ldr     s17, [x5, x6, LSL #2]
-            fadd    s16, s16, s17
-            ldr     w5, [x2, #0x08]
-            cmp     w3, w5
-            bhs     G_M000_IG10
-            add     x5, x2, #16
-            str     s16, [x5, x6, LSL #2]
-            add     w3, w3, #1
-
-G_M000_IG05:                ;; offset=0x00FC
+G_M000_IG04:                ;; offset=0x00A0
             cmp     w3, w4
-            blt     G_M000_IG04
+            bge     G_M000_IG07
 
-G_M000_IG06:                ;; offset=0x0104
-            ldp     fp, lr, [sp], #0x20
+G_M000_IG05:                ;; offset=0x00A8
+            cbz     x0, G_M000_IG08
+            cbz     x1, G_M000_IG08
+            cbz     x2, G_M000_IG08
+            orr     w8, w3, w4
+            tbnz    w8, #31, G_M000_IG08
+            ldr     w6, [x0, #0x08]
+            cmp     w6, w4
+            blt     G_M000_IG08
+            ldr     w8, [x1, #0x08]
+            cmp     w8, w4
+            blt     G_M000_IG08
+            ldr     w8, [x2, #0x08]
+            cmp     w8, w4
+            blt     G_M000_IG08
+            add     x7, x0, #16
+            add     x0, x1, #16
+            add     x8, x2, #16
+            align   [0 bytes for IG06]
+            align   [0 bytes]
+            align   [0 bytes]
+            align   [0 bytes]
+
+G_M000_IG06:                ;; offset=0x00EC
+            mov     w6, w3
+            ldr     s16, [x7, x6, LSL #2]
+            fmul    s16, s16, s0
+            ldr     s17, [x0, x6, LSL #2]
+            fadd    s16, s16, s17
+            str     s16, [x8, x6, LSL #2]
+            add     w3, w3, #1
+            cmp     w3, w4
+            blt     G_M000_IG06
+
+G_M000_IG07:                ;; offset=0x0110
+            ldp     fp, lr, [sp], #0x10
             ret     lr
 
-G_M000_IG07:                ;; offset=0x010C
-            movz    x0, #0x5440
-            movk    x0, #0xBCE LSL #16
+G_M000_IG08:                ;; offset=0x0118
+            ldr     w6, [x0, #0x08]
+            cmp     w3, w6
+            bhs     G_M000_IG12
+            add     x7, x0, #16
+            ldr     s16, [x7, w3, UXTW #2]
+            fmul    s16, s16, s0
+            ldr     w8, [x1, #0x08]
+            cmp     w3, w8
+            bhs     G_M000_IG12
+            add     x5, x1, #16
+            ldr     s17, [x5, w3, UXTW #2]
+            fadd    s16, s16, s17
+            ldr     w8, [x2, #0x08]
+            cmp     w3, w8
+            bhs     G_M000_IG12
+            add     x8, x2, #16
+            str     s16, [x8, w3, UXTW #2]
+            add     w3, w3, #1
+            cmp     w3, w4
+            blt     G_M000_IG08
+            b       G_M000_IG07
+
+G_M000_IG09:                ;; offset=0x016C
+            movz    x0, #0x5D70
+            movk    x0, #0xBD6 LSL #16
             movk    x0, #1 LSL #32
             ldr     x0, [x0]
             blr     x0
-            brk_unix #0
+            brk     #0
 
-G_M000_IG08:                ;; offset=0x0124
-            movz    x0, #0x5458
-            movk    x0, #0xBCE LSL #16
+G_M000_IG10:                ;; offset=0x0184
+            movz    x0, #0x5D88
+            movk    x0, #0xBD6 LSL #16
             movk    x0, #1 LSL #32
             ldr     x0, [x0]
             blr     x0
-            brk_unix #0
+            brk     #0
 
-G_M000_IG09:                ;; offset=0x013C
-            movz    x0, #0x5470
-            movk    x0, #0xBCE LSL #16
+G_M000_IG11:                ;; offset=0x019C
+            movz    x0, #0x5DA0
+            movk    x0, #0xBD6 LSL #16
             movk    x0, #1 LSL #32
             ldr     x0, [x0]
             blr     x0
-            brk_unix #0
+            brk     #0
 
-G_M000_IG10:                ;; offset=0x0154
+G_M000_IG12:                ;; offset=0x01B4
             bl      CORINFO_HELP_RNGCHKFAIL
-            brk_unix #0
+            brk     #0
 
-; Total bytes of code 348
+; Total bytes of code 444
 
 ; Assembly listing for method SensorMap:TransformRange(float[],float[],float[],float,int,int) (FullOpts)
-; Emitting BLENDED_CODE for generic ARM64 - Apple
+; Emitting BLENDED_CODE for generic ARM64 on Apple
 ; FullOpts code
 ; optimized code
 ; fp based frame
@@ -203,6 +231,6 @@ G_M000_IG06:                ;; offset=0x0080
 
 G_M000_IG07:                ;; offset=0x00D4
             bl      CORINFO_HELP_RNGCHKFAIL
-            brk_unix #0
+            brk     #0
 
 ; Total bytes of code 220

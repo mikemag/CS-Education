@@ -188,7 +188,7 @@ In `simd-asm.txt`, look for the arithmetic inside the loops. Here are two adds f
 
 ```asm
 fadd    s16, s16, s17
-fadd    v16.4s, v16.4s, v17.4s
+fadd    v17.4s, v17.4s, v18.4s
 ```
 
 Both lines say `fadd`. The operands tell you the width. The first uses the `s` registers to add one pair of

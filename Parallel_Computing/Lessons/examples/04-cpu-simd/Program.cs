@@ -98,14 +98,20 @@ public class SensorBenchmarks
     [GlobalSetup]
     public void SetUp()
     {
-        x = new float[Length];
-        y = new float[Length];
-        z = new float[Length];
+        UseRecording(new float[Length], new float[Length], new float[Length]);
         for (int i = 0; i < Length; i++)
         {
             x[i] = i % 17;
             y[i] = i % 7;
         }
+    }
+
+    public void UseRecording(float[] first, float[] second, float[] output)
+    {
+        x = first;
+        y = second;
+        z = output;
+        Length = output.Length;
     }
 
     [Benchmark(Baseline = true)]

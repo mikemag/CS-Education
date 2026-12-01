@@ -63,7 +63,7 @@ rounds with `ReduceEightSamples` in the program.
 
 How else could we find the max? On Arm64, one instruction can find the largest of all four samples.
 In C# it's called [
-`AdvSimd.Arm64.MaxNumberAcross`](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.intrinsics.arm.advsimd.arm64.maxnumberacross?view=net-9.0).
+`AdvSimd.Arm64.MaxNumberAcross`](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.intrinsics.arm.advsimd.arm64.maxnumberacross?view=net-10.0).
 Give it our vector and lane 0 of the result holds 18.
 Some CPUs also have a *pairwise maximum*. One round picks 12 and 18 from neighboring pairs, and a second
 picks 18. Or we could keep our shuffles, compare each pair, and use the true-or-false answer to select the winner.
@@ -138,15 +138,15 @@ for a particular CPU operation from C#. Let's see what that means for an eight-l
 
 Look up `_mm256_add_ps` in
 the [Intel Intrinsics Guide](https://www.intel.com/content/www/us/en/docs/intrinsics-guide/index.html)
-and compare it with the .NET 9 entry for [
-`Avx.Add`](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.intrinsics.x86.avx.add?view=net-9.0)
+and compare it with the .NET 10 entry for [
+`Avx.Add`](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.intrinsics.x86.avx.add?view=net-10.0)
 on two `Vector256<float>` values. Both point to `VADDPS`, the instruction that `AddEight` in
 the [example program](examples/04b-advanced-simd/Program.cs)
 asks for on a CPU with AVX. The C# call takes two vectors. The instruction can get its last input from a register or
 directly from memory. The assembly listing shows which form the JIT chose.
 
 AVX-512 even has a masked add that updates just the lanes you pick. Look at the two-vector float overload of
-[`Avx512F.Add`](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.intrinsics.x86.avx512f.add?view=net-9.0).
+[`Avx512F.Add`](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.intrinsics.x86.avx512f.add?view=net-10.0).
 Where would you pass a mask? Both arguments are inputs to the sum. To get the effect we want, the program
 adds all sixteen pairs and then uses the same select we used for faulty samples. This time a true lane
 keeps its new sum and a false lane keeps its old value. Look for that choice in the last two rows of output.

@@ -1,6 +1,6 @@
 # Advanced SIMD sample output
 
-Apple M4 Max (Arm64), .NET 9.0.0. The support flags near the end show which hardware paths ran on this CPU.
+Apple M4 Max (Arm64), .NET 10.0.11. The support flags near the end show which hardware paths ran on this CPU.
 
 ```console
 $ dotnet run -c Release

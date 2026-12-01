@@ -56,9 +56,15 @@ public class SensorBenchmarks
     [GlobalSetup]
     public void SetUp()
     {
-        x = SensorMap.Samples(Length, 17);
-        y = SensorMap.Samples(Length, 7);
-        z = new float[Length];
+        UseRecording(SensorMap.Samples(Length, 17), SensorMap.Samples(Length, 7), new float[Length]);
+    }
+
+    public void UseRecording(float[] first, float[] second, float[] output)
+    {
+        x = first;
+        y = second;
+        z = output;
+        Length = output.Length;
     }
 
     [Benchmark(Baseline = true)]

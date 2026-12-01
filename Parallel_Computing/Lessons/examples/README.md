@@ -1,6 +1,6 @@
 # Lesson programs
 
-Each directory is a complete console project. Open its `Program.cs` to read the solution. Use a .NET 9 or newer SDK and run commands from the example's own directory so it can find its project file.
+Each directory is a complete console project. Open its `Program.cs` to read the solution. Use the .NET 10 SDK and run commands from the example's own directory so it can find its project file.
 
 When extending an example, use ordinary loops for data generation, transforms and result checks so each pass over the data is visible.
 
@@ -14,7 +14,7 @@ In Rider, choose **File → Open** and select [LessonExamples.sln](LessonExample
 | 4 | [SIMD, scalar tails and two-worker ranges](04-cpu-simd/Program.cs) | [Checks and benchmark results](04-cpu-simd/sample-output.md) |
 | 4B | [Trace reductions, masks, gathers, and widening](04b-advanced-simd/Program.cs) | [Console output](04b-advanced-simd/sample-output.md) |
 
-The sample reports come from full Release runs on an Apple M4 Max. The three projects ran one at a time at normal process priority.
+The sample reports come from full .NET 10 Release runs on an Apple M4 Max. The three projects ran one at a time at normal process priority.
 
 For Lessons 1, 3 and 4, try `dotnet run -c Release -- --job Dry --filter "*"` to check every case. Choose a Short or full run according to the question you're asking. [Lesson 1 benchmark guide](../01-intro.md#choose-a-benchmark-run)
 
