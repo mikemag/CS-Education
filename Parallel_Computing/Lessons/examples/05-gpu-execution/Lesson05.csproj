@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ILGPUBackend Condition="'$(ILGPUBackend)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">Metal</ILGPUBackend>
+  </PropertyGroup>
+  <Import Project="../../../GPU/examples/csharp/ILGPU_Verify/tooling/ClassroomPackages.props" />
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
+    <ProjectReference Include="../03-cpu-threads/Lesson03.csproj" Aliases="ThreadsLesson" />
+    <ProjectReference Include="../04-cpu-simd/Lesson04.csproj" Aliases="SimdLesson" />
+  </ItemGroup>
+  <Import Project="SensorKernels.targets" />
+</Project>

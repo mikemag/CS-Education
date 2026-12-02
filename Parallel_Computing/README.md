@@ -13,18 +13,26 @@ Nvidia, AMD, or Apple Silicon.
 - [3. CPU Threads](Lessons/03-cpu-threads.md)
 - [4. SIMD](Lessons/04-cpu-simd.md)
 - [4B. Advanced SIMD](Lessons/04b-advanced-simd.md)
+- [5. GPU: your first kernel](Lessons/05-gpu-your-first-kernel.md)
 
 **Upcoming lessons**
 
-- GPU architecture
-- First GPU compute kernel
+- [6. GPU architecture vs. CPU architecture](Lessons/06-gpu-architecture.md) (coming soon)
+- CUDA and higher level CUDA libraries like CUB, Thrust, cuBLAS
 - Perhaps some GPU image processing
 - GPU group operations, intrinsics, reductions -- getting cores to cooperate
+- Data parallel algorithms
+- WebGPU Puzzles
 
 ## Why?
 
 We've had a number of students in recent years who want to learn about threads and GPUs. I'm hoping these lessons will
 help.
+
+### Why so much before GPUs?
+
+The world tends to explain how GPUs work assuming you know threads, SIMD, and basic CPU hardware architecture. I'm
+giving you that background first so you're armed to go read more elsewhere.
 
 ## How I’ve used AI
 

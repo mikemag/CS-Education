@@ -1,0 +1,39 @@
+<Project>
+  <!-- ILGPUC rewrites the two files that contain stream.Launch calls. -->
+  <ItemGroup>
+    <SensorKernelSource Include="SensorKernels.cs;RecordingBenchmarks.Gpu.cs" />
+  </ItemGroup>
+  <Target Name="SelectGpuBackend">
+    <Error Condition="'$(ILGPUBackend)' != 'Metal' and '$(ILGPUBackend)' != 'Cuda' and '$(ILGPUBackend)' != 'OpenCL'"
+           Text="Choose one GPU backend with -p:ILGPUBackend=Metal, Cuda, or OpenCL." />
+    <PropertyGroup>
+      <KernelDir>$(IntermediateOutputPath)gpu</KernelDir>
+      <KernelCompiler>$(PkgILGPUC)/tools/net10.0/ILGPUC.dll</KernelCompiler>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)gpu-backend.txt" Lines="$(ILGPUBackend)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <Target Name="CompileSensorKernels" DependsOnTargets="SelectGpuBackend;ResolveReferences"
+          Inputs="$(IntermediateOutputPath)gpu-backend.txt;@(SensorKernelSource);$(MSBuildProjectFullPath);$(MSBuildThisFileFullPath);$(KernelCompiler)"
+          Outputs="$(KernelDir)/manifest.txt">
+    <RemoveDir Directories="$(KernelDir)" />
+    <MakeDir Directories="$(KernelDir)" />
+    <ItemGroup>
+      <KernelArg Include="build;--compile-items;@(SensorKernelSource->'&quot;%(FullPath)&quot;');--references" />
+      <KernelArg Include="@(ReferencePath->'&quot;%(FullPath)&quot;')" />
+      <KernelArg Include="--output-dir;&quot;$(KernelDir)&quot;;--project-dir;&quot;$(MSBuildProjectDirectory)&quot;;-b;$(ILGPUBackend)" />
+      <KernelArg Include="--compile" Condition="'$(ILGPUBackend)' != 'OpenCL'" />
+      <KernelArg Include="--opencl-version;1.2" Condition="'$(ILGPUBackend)' == 'OpenCL'" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(KernelDir)/args.rsp" Lines="@(KernelArg)" Overwrite="true" />
+    <Exec Command="dotnet &quot;$(KernelCompiler)&quot; @&quot;$(KernelDir)/args.rsp&quot;" />
+  </Target>
+
+  <Target Name="IncludeSensorKernels" BeforeTargets="CoreCompile" DependsOnTargets="CompileSensorKernels">
+    <ItemGroup>
+      <Compile Remove="@(SensorKernelSource)" />
+      <Compile Include="$(KernelDir)/rewritten/*.cs;$(KernelDir)/generated/*.cs" />
+    </ItemGroup>
+  </Target>
+</Project>

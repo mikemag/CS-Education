@@ -151,4 +151,6 @@ Where would you pass a mask? Both arguments are inputs to the sum. To get the ef
 adds all sixteen pairs and then uses the same select we used for faulty samples. This time a true lane
 keeps its new sum and a false lane keeps its old value. Look for that choice in the last two rows of output.
 
-Next we’ll look at GPUs in Lesson 5.
+So far, one CPU thread has done the work of filling a vector and choosing an operation for its lanes.
+In [Lesson 5](05-gpu-your-first-kernel.md) we'll give each sample its own GPU thread. See if you can spot the lanes again once
+those threads start working.
