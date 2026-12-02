@@ -14,15 +14,12 @@ Nvidia, AMD, or Apple Silicon.
 - [4. SIMD](Lessons/04-cpu-simd.md)
 - [4B. Advanced SIMD](Lessons/04b-advanced-simd.md)
 - [5. GPU: your first kernel](Lessons/05-gpu-your-first-kernel.md)
+- [6. CUDA and GPU Architecture](Lessons/06-gpu-architecture.md)
 
-**Upcoming lessons**
+### Upcoming
 
-- [6. GPU architecture vs. CPU architecture](Lessons/06-gpu-architecture.md) (coming soon)
-- CUDA and higher level CUDA libraries like CUB, Thrust, cuBLAS
-- Perhaps some GPU image processing
-- GPU group operations, intrinsics, reductions -- getting cores to cooperate
-- Data parallel algorithms
-- WebGPU Puzzles
+After Lesson 6 we'll get back to writing and running kernels, working toward data-parallel algorithms. I'll try to
+collect more web resources and links, too, and make a page specifically for that.
 
 ## Why?
 
