@@ -118,6 +118,10 @@ I mean, yes, it's trivial work for each thread. Real kernels do more work per th
 same pattern. You split your data into small pieces, give one piece to one thread, and then launch a ton of threads in
 groups. Those threads each tend to do the same amount of work then end.
 
+Now, go find the GPU song from Astro's Playroom and listen to it on a loop for a
+while. [Youtube](https://www.youtube.com/watch?v=R2Ekz-Q7Ww0), [Apple Music](https://music.apple.com/us/song/im-your-gpu/1557546711), [Spotify](https://open.spotify.com/track/062dM8PV1qTh14i6Z2lK0O),
+I'm sure there are others :)
+
 ## Where did our SIMD lanes go?
 
 Our kernel reads like ordinary scalar C#. A thread with a sample to process doubles `x[i]`, adds `y[i]` and writes one
