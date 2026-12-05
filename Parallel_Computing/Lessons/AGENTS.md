@@ -57,8 +57,8 @@ where a table or a detailed explanation belongs.
 - **Keep one source for each figure.** A connected Excalidraw editor or MCP can edit the scene directly.
   For repeated geometry, writing native `.excalidraw` JSON locally also works. Compute positions from
   a shared origin and cell width, give elements unique IDs, and retain their seeds across revisions.
-  Save the scene and its matching SVG under the same basename in `Lessons/figures/`. Export the SVG
-  from the scene, or render both from the same layout data using Rough.js and the same font metrics.
+  Save the scene in `Lessons/figures/` and render its matching SVG with the Excalidraw CLI.
+  Use the commands below whenever you add or edit a figure.
 - **Check the picture where the student reads it.** Embed the SVG next to the worked example with a
   relative Markdown link and alt text that conveys the result. Render it at lesson width and trace one
   sample yourself. Check that arrows point the right way, brackets end at the intended cell edges, and
@@ -71,3 +71,24 @@ where a table or a detailed explanation belongs.
   Verify current capabilities and any price before recommending a change. Ask whether the benefit is
   worth the setup or cost before connecting a service or changing plans. Keep using the local files
   while the instructor considers it.
+
+### Render a lesson figure on this Mac
+
+From a fresh terminal, select the Node version in `figures/.node-version` and render the edited scene.
+The script writes the SVG beside its source with the same basename. You can pass several scenes in one call.
+
+```sh
+cd /Users/mike/dev/CS-Education/Parallel_Computing/Lessons/figures
+fnm use
+./render.sh gpu-launch-grid.excalidraw
+```
+
+This Mac has Node 24.11.1 and Chrome installed. The script runs Excalidraw CLI 1.3.0 locally through
+`npx`. The CLI requires Node 22 or newer. Zero padding keeps the export at the dimensions of the drawing.
+
+For a temporary PNG preview, run these commands from the same shell:
+
+```sh
+npx --yes @excalidraw/cli@1.3.0 render gpu-launch-grid.excalidraw --padding 0 --out /tmp/gpu-launch-grid.png
+open /tmp/gpu-launch-grid.png
+```
