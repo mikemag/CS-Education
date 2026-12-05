@@ -47,16 +47,12 @@ var config = new KernelConfig(blocks, threadsPerBlock);
 stream.Launch(in config, _ => MyMap(dx.View, dy.View, dz.View, length, 2f));
 ```
 
-Here's the grid we just launched. Each box is a block. Read down a column to follow one thread.
+Each column in [our two-block grid](#gpu-launch-grid) follows one thread. Find the column with `Group.Index` 0 in each
+block and read down to `i`. Which sample does each thread write?
 
-```text
-                      Block 0 (Grid.Index = 0)     Block 1 (Grid.Index = 1)
-                     ┌─────────────────────────┐  ┌─────────────────────────┐
-Thread (Group.Index) │   0   1   2   3   …  63 │  │   0   1   2   3   …  63 │
-Computed index i     │   0   1   2   3   …  63 │  │  64  65  66  67   … 127 │
-Write to z[i]?       │ yes yes yes yes   … yes │  │ yes yes yes  no   …  no │
-                     └─────────────────────────┘  └─────────────────────────┘
-```
+<a id="gpu-launch-grid"></a>
+
+![Each column shows one thread’s Group.Index, computed i, and whether i is less than length. With length 67, the condition is true throughout block 0. In block 1 it is true for indices 64–66 and false for 67–127.](figures/gpu-launch-grid.svg)
 
 Look at block 0 first. Each thread can read `Grid.Index` to get its block number, so all 64 threads in this box get 0.
 Each can also read `Group.Index` to get its own position in the block. Those positions run from 0 to 63. In block 0
@@ -138,14 +134,12 @@ We chose 64 threads per block. The hardware determines the warp width. Other GPU
 recording.
 
 Both warps in block 0 have 32 samples to work on. The first warp in block 1 reaches the same `if` with only three
-samples left. Follow it through the last answer we just checked.
+samples left. In [the first warp of block 1](#gpu-warp-bounds), find the lane that writes 33.
+What happens when the lane immediately to its right checks its index?
 
-| First warp of block 1 |     Lane 0 |     Lane 1 |     Lane 2 | Lanes 3–31 |
-|-----------------------|-----------:|-----------:|-----------:|-----------:|
-| Index `i`             |         64 |         65 |         66 |      67–95 |
-| `i < 67`              |       true |       true |       true |      false |
-| `2 * x[i] + y[i]`     | 2 × 13 + 1 | 2 × 14 + 2 | 2 × 15 + 3 |    skipped |
-| Value written         |         27 |         30 |         33 |   no write |
+<a id="gpu-warp-bounds"></a>
+
+![Of 32 lanes, lanes 0–2 pass the bounds check. Lane 0 writes 2 × 13 + 1 = 27 at index 64, lane 1 writes 2 × 14 + 2 = 30 at 65, and lane 2 writes 2 × 15 + 3 = 33 at 66. Lanes 3–31 get indices 67–95 and skip the reads and write.](figures/gpu-warp-bounds.svg)
 
 In [4B's faulty-sample example](04b-advanced-simd.md#use-a-mask-to-replace-faulty-samples), we built a mask and used it
 to choose a value in each lane. Here we wrote an ordinary `if`. Its condition tells us which lanes execute the store.
