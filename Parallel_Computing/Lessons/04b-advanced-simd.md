@@ -1,65 +1,57 @@
 # 4B. Advanced SIMD
 
-In [Lesson 4](04-cpu-simd.md) every lane did the same math on its own sample. What if we want to work *across* lanes?
-Let's say we want the largest sample in a vector. To find it, we'll need to compare
-samples that started in different lanes.
-
-SIMD gives us a way to move values between lanes. A **shuffle** (or **permute**) makes a new vector by
-choosing which input lane each output lane gets its value from. We can swap two neighbors that way, or
-even swap the two halves of a vector.
-
-We can also compare two vectors lane by lane. A greater-than comparison gives us a true or false for
-each pair. For this problem we'll use `Max`, which gives us the larger *value* in each pair.
-
 ## Find the largest of four samples
 
-Let's try `[12, 3, 1, 18]` and get the answer into lane 0. First, shuffle a copy so the two halves
-trade places. Look down the lane 0 column. It has 12 from the original and 1 from the copy.
-`Max` keeps 12 there. At the same time, lane 1 gets to compare 3 with 18.
+In [Lesson 4’s sensor loop](04-cpu-simd.md), you could follow one sample straight down its lane.
+Now we have `[12, 3, 1, 18]` and want the largest sample in lane 0. The 18 starts in lane 3.
+**How does it reach lane 0?**
 
-|                     | Lane 0 | Lane 1 | Lane 2 | Lane 3 |
-|---------------------|-------:|-------:|-------:|-------:|
-| Original samples    |     12 |      3 |      1 |     18 |
-| Swap halves         |      1 |     18 |     12 |      3 |
-| Larger of each pair |     12 |     18 |     12 |     18 |
+Picture two vector registers, **A** and **B**, each with four lanes. We’ll keep the samples in A and
+put a rearranged copy in B. In the four-sample trace below, read `B ← Shuffle(A, …)`
+as “read A, shuffle its lanes, and write the result into B.” Each horizontal row shows a whole register.
+At each `Max`, follow the long arrow from A and the short arrow from B in the same column.
 
-Follow the 18. The shuffle brought it from lane 3 to lane 1, where it beat the 3. Now lane 0 holds
-the winner from samples 0 and 2, and lane 1 holds the winner from samples 1 and 3. This time, swap neighbors so lane 0
-can compare its winner with lane 1's.
+<a id="four-sample-trace"></a>
 
-|                              | Lane 0 | Lane 1 | Lane 2 | Lane 3 |
-|------------------------------|-------:|-------:|-------:|-------:|
-| Winners from the first round |     12 |     18 |     12 |     18 |
-| Swap neighbors               |     18 |     12 |     18 |     12 |
-| Larger of each pair          |     18 |     18 |     18 |     18 |
+![Shuffle copies A’s lane 3 into B’s lane 1. Max reads 3 from A and 18 from B, writing 18 into A’s lane 1. The next shuffle copies that winner into B’s lane 0. Max reads 12 from A and 18 from B, writing 18 into A’s lane 0.](figures/simd-four-sample-maximum.svg)
 
-There's our 18 in lane 0. Each shuffle chose the partners. Each maximum did its usual work within a lane.
-Together those instructions combined four samples into one answer, an operation called a **reduction**.
+Pause after the first **shuffle** and put one finger on A’s 3 in lane 1. Put another on B’s 18 in
+that same lane. Follow the two arrows down to `Max`. Which value does it write back into A?
+Lane 1 gets 18. At the same time, lane 0 compares 12 with 1 and gets 12.
+
+Now A holds the first round’s winners. The next shuffle copies A’s lane 1 into B’s lane 0.
+Find the two arrows in lane 0 this time. A supplies 12, B supplies 18, and `Max` writes 18 back into A. Combining four samples into one answer
+this way is called a **reduction**.
 
 ### Try the two shuffles in C#
 
-From the [Lesson 4B example directory](examples/04b-advanced-simd/), run the program.
+In Lesson 4 we let .NET choose the width of `Vector<float>`. Here we use `Vector128<float>` so we get
+exactly four lanes. The drawing shows one way to reuse two registers. The C# names identify the values,
+and the JIT compiler chooses the physical registers on your machine. Here are the two rounds in [Program.cs](examples/04b-advanced-simd/Program.cs).
+
+```csharp
+var halvesSwapped = Vector128.Shuffle(samples, Vector128.Create(2, 3, 0, 1));
+var winners = Vector128.Max(samples, halvesSwapped);
+
+var neighborsSwapped = Vector128.Shuffle(winners, Vector128.Create(1, 0, 3, 2));
+var finalWinners = Vector128.Max(winners, neighborsSwapped);
+```
+
+Read each index list from left to right. In the first shuffle the **second** index is 3, so output
+lane 1 reads input lane 3. Which index in the second shuffle tells lane 0 where to find the 18?
+
+Before you run the program, try eight samples on paper: `[12, 3, 1, 18, 5, 9, 2, 24]`.
+Swap halves again. Lane 0 compares samples 0 and 4. Which lane should it read a winner from
+in the next round? And in the last? Label each winner with the original sample indices it represents.
+
+From the [Lesson 4B example directory](examples/04b-advanced-simd/), run your check.
 
 ```sh
 dotnet run -c Release
 ```
 
-The output follows the two tables row for row. In Lesson 4 we let .NET choose the width of `Vector<float>`.
-Here we want exactly four floats so the shuffle indices match our drawing. That's why we're using
-`Vector128<float>` for the samples. Look at the first shuffle in [Program.cs](examples/04b-advanced-simd/Program.cs).
-
-```csharp
-var halvesSwapped = Vector128.Shuffle(samples, Vector128.Create(2, 3, 0, 1));
-```
-
-Read `2, 3, 0, 1` left to right. Each number tells that output lane where to get its sample.
-The first 2 means lane 0 gets the sample from lane 2. Find the second shuffle and check its four
-indices against your “Swap neighbors” row.
-
-Try eight samples on paper. Swap halves again. This time lane 0 compares samples 0 and 4.
-Which lane should it get a winner from in the next round? And in the last? Label each winner with the
-sample indices it represents so you can tell when lane 0 has accounted for all eight. Then compare your
-rounds with `ReduceEightSamples` in the program.
+Match the first two rounds to the [four-sample trace](#four-sample-trace). Then compare your eight-sample
+prediction with the three rows of winners printed by `ReduceEightSamples`.
 
 How else could we find the max? On Arm64, one instruction can find the largest of all four samples.
 In C# it's called [
@@ -86,8 +78,14 @@ var corrected = Vector128.ConditionalSelect(faulty, zero, sensorSamples);
 
 The comparison asks “Is this sample below zero?” in all four lanes. Its four answers form a **mask**,
 shown in the program as `[false, true, false, true]`. The **select** uses each answer to pick a value.
-Look at lane 1. Its sample is -3, so the mask is true there and it takes the zero. Lane 0 gets to keep
-its 12. The result is `[12, 0, 18, 0]`, all without a branch per sample.
+Where does the zero in corrected lane 1 come from? Follow that column in the [mask and select figure](#mask-select-figure).
+
+<a id="mask-select-figure"></a>
+
+![The mask is false, true, false, true. Select reads 12 and 18 from sensorSamples in lanes 0 and 2 and zeros from the zero register in lanes 1 and 3.](figures/simd-mask-select.svg)
+
+Lane 1’s sample is -3, so the mask is true and `ConditionalSelect` reads lane 1 of `zero`.
+In lane 0 the mask is false, so it reads lane 0 of `sensorSamples` and keeps 12. The result is `[12, 0, 18, 0]`, all without a branch per sample.
 
 In the [Lesson 4B example program](examples/04b-advanced-simd/Program.cs), try changing the last value in
 `sensorSamples` from `-1f` to `7f`. What do you expect the mask and the corrected sample to be in that lane?
@@ -105,10 +103,16 @@ If we want the first four temperatures, one vector load starting at index 0 give
 `[18, 19.5, 21, 23]`. Now suppose someone marked samples 1, 3, 4, and 7 to look at later.
 How do we get *those* four temperatures into a vector?
 
-A **gather** takes a vector of indices. Give it `[1, 3, 4, 7]` and lane 0 gets `recording[1]`,
-which is 19.5. Lane 1 gets `recording[3]`, which is 23. The full result is `[19.5, 23, 22.5, 18.5]`,
-ready to use or store. Think back to the shuffle we used for the maximum. Its indices picked values
-already in a register. These indices reach into the recording in memory.
+A **gather** takes a vector of indices. Give it `[1, 3, 4, 7]`. Recording index 3 holds 23 °C.
+So why does output lane 3 get 18.5 °C? Start at lane 3 of `indices` in the [gather figure](#gather-figure).
+
+<a id="gather-figure"></a>
+
+![Index lanes 0 through 3 point to recording indices 1, 3, 4, and 7. The four temperatures returned to those lanes are 19.5, 23, 22.5, and 18.5 degrees Celsius.](figures/simd-gather.svg)
+
+Lane 3 holds index 7. Follow its first arrow to `recording[7]` and its second arrow back to lane 3
+of the result. Can you trace where the 23 °C sample went? Think back to the shuffle we used for the
+maximum. Its indices picked values already in a register. These indices reach into the recording in memory.
 
 You can see both loads in `GatherMarkedSamples` in the [example program](examples/04b-advanced-simd/Program.cs).
 On CPUs with AVX2, the gather can be one instruction. The code also shows how to build the same vector
@@ -126,10 +130,18 @@ sum before we ever got to the average! We can **widen** each byte to 16 bits fir
 in the worst case of 255 + 255. For our two samples we get 300, then 150, and we can **narrow** that
 answer back to a byte. For odd sums we'll round down to a whole number.
 
-There's a cost in register space. One 128-bit register holds sixteen bytes. Widen those sixteen samples
-and we get two registers of eight 16-bit values each. Add the corresponding halves from the two sensors and divide each
-lane by two. All sixteen averages fit back into one register of bytes. The example program's `AverageByteSamples` prints
-what happens to the first pair both ways.
+Where does sample 8 go when each lane gets twice as wide? Find its hatched cell in the
+[widening figure](#widening-figure). The cell labels let you follow the same sample even when its value changes.
+
+<a id="widening-figure"></a>
+
+![A 128-bit register of sixteen byte samples widens into two registers of eight 16-bit lanes each. Sample 8 occupies lane 0 of the high register. Its sum is 300, its average is 150, and Narrow returns it to byte lane 8.](figures/simd-widen-narrow.svg)
+
+Samples 0–7 fill `firstLow`. Sample 8 is the first value in `firstHigh`, so it occupies lane 0 there.
+Widen the second sensor the same way and the two readings for sample 8 line up again. After we
+average each pair, `Narrow` packs the low eight averages followed by the high eight. Sample 8
+lands back in byte lane 8. The example program’s `AverageByteSamples` prints the arithmetic for
+lane 0, which also starts with readings of 200 and 100.
 
 ## How closely does a .NET intrinsic match the processor manual?
 
