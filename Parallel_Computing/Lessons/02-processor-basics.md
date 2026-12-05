@@ -31,6 +31,8 @@ A physical processing unit on a chip. A simple mental model includes three compo
   on a chip. CPU's like Intel's X64 series have 16 *general purpose registers*, which are the registers that hold your
   data.
 
+![One core contains an orange fetch/decode block, a yellow ALU, and a blue bank of registers.](figures/core-add.svg)
+
 ### Instructions
 
 Here we mean actual hardware instructions, the smallest things we can ask a core to do. We don't need to go learn
@@ -98,6 +100,8 @@ more specifically [superscalar execution](https://en.wikipedia.org/wiki/Supersca
 In our example above, the two `add` instructions are independent. If their inputs are ready and two ALUs are available,
 a superscalar core can issue both in the same clock cycle.
 
+![One add starts on each ALU in the same cycle. ALU 2 starts mul once w2 holds the sum, then madd once w1 holds the product. ALU 1 is idle at both later starts. A downward arrow labeled “time” shows the order of starts.](figures/foo-dependencies.svg)
+
 You get this for free, and it's important to understand that a core can do many things at once as long as the code
 allows it.
 
@@ -145,14 +149,23 @@ slowest cache, but still faster than main memory by far.
 Whenever a core wants to access memory it will check the caches first, in order, and use the result if it gets lucky. If
 it needs to, it will bring data in from main memory and populate the caches with it so future accesses are faster.
 
+![Each core repeats the same orange fetch/decode, yellow ALU, and blue register blocks alongside its own L1 instruction, L1 data, and L2 caches. A shared L3 sits inside the CPU chip. Main memory (DRAM) is outside it.](figures/core-cache-memory.svg)
+
 Because going to main memory is slow, cores bring back chunks of memory at a time. Even if you ask for just one byte it
 will pull in a **cache line**, typically 64 bytes on CPUs these days. So the caches don't store individual values, they
 store cache lines.
 
-So a load of one four-byte float brings in a line containing 16 adjacent floats. If you're reading an array in order
-this is awesome. The first read on a line is slow, but the next 15 are almost free. We call that *spatial locality*.
-Reading the same line again soon is *temporal locality*. When the cache is full something has got to go, and it's most
-likely the line you haven't touched in the longest.
+Suppose `x[0]` starts on a 64-byte line boundary and its line isn't in cache yet. The loop asks for one four-byte
+float. When that line comes in, which of `x[15]` and `x[16]` comes with it? Start at the load in the
+[cache-line drawing](#cache-line-floats) and follow the bracket.
+
+<a id="cache-line-floats"></a>
+
+![Each cell is a four-byte float labeled by its array index. One 64-byte cache line spans x[0] through x[15]. The adjacent x[16] starts the next line.](figures/cache-line-floats.svg)
+
+The next 15 reads can use the line we just brought in. That's why reading an array in order is so handy.
+We call that *spatial locality*. Reading the same line again soon is *temporal locality*. When the cache is full
+something has got to go, and it's most likely the line you haven't touched in the longest.
 
 Okay, so I keep saying "slow" and "fast". What are we talking about here? Here are some sizes and speeds copied from the
 CS149 lecture. The timings are for Intel's 7th-generation Core processor family (Kaby Lake circa 2016) at 4 GHz,
@@ -165,6 +178,10 @@ nanosecond.
 | L2 cache      | 256 KiB per core |              12 cycles |          3 ns |
 | L3 cache      |     8 MiB shared |              38 cycles |        9.5 ns |
 | DRAM          |      Several GiB | ~248 cycles, best case |        ~62 ns |
+
+Suppose the loop asks for `x[0]`. On this processor a load that finds the sample in L2 takes about 3 ns.
+If the load has to reach DRAM, the table gives about 62 ns even in the best case. Those are times for the whole load
+depending on where it finds the data.
 
 Go watch the time-scale animation for
 sure: [CS149 Lecture 2 replay and explanation](https://www.youtube.com/watch?v=CKmNpAO5rS4&t=1510s) This will drive home
@@ -201,7 +218,8 @@ dotnet run -c Release --no-build -- --list flat
 Remove-Item Env:DOTNET_JitDisasm, Env:DOTNET_JitStdOutFile
 ```
 
-The JIT appends to `serial-asm.txt`. Use a fresh filename for another capture. [Sample ARM64 listing](examples/01-intro/sample-serial-asm.txt)
+The JIT appends to `serial-asm.txt`. Use a fresh filename for another
+capture. [Sample ARM64 listing](examples/01-intro/sample-serial-asm.txt)
 
 Now picture two cores, each walking half of the largest recording. Which work can they do independently? Which part of
 the memory system might both need at once? Bring that prediction and your original benchmark

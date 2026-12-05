@@ -185,7 +185,8 @@ conclusion follows from the numbers.
 3. **Results.** Include the three rows with their units. **Mean** estimates elapsed time per full transform. **StdDev**
    describes the spread of the measured times. **Error** is the half-width of BenchmarkDotNet's default 99.9% confidence
    interval for the mean. Add an **ns per sample** column by converting each mean to nanoseconds and dividing by its
-   own length. For example, a hypothetical 40 µs for 100,000 samples gives 40,000 / 100,000 = 0.40 ns per sample.
+   own length. Suppose one pass over 100,000 samples takes 40 µs. That's 40,000 ns per pass, so
+   (40,000 ns/pass) ÷ (100,000 samples/pass) = **0.40 ns/sample**.
 4. **Interpretation and next test.** Cite two rows and say whether time per sample changed as you predicted. Convert
    StdDev to ns per sample the same way. Is the change large relative to the spread within each row? If the pattern is
    unclear or BenchmarkDotNet flags noisy measurements, repeat under comparable conditions and keep both summaries.

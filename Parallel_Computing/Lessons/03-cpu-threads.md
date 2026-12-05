@@ -60,10 +60,17 @@ We've done something seemingly obvious and easy here, but it's critical: **each 
 the output**. We're going to stay embarrassingly parallel here, and this is one easy way to do it. We've given each
 thread **ownership** of a piece of the output, and we'll make it a rule that we maintain.
 
-Trace using five elements by hand on paper. Which elements does the new thread own? Which does the caller own?
+Let's trace five elements ove two threads. If the caller has written 12 to `z[4]`, could `z[1]` still hold `NaN`? Follow
+`worker.Start()` down both sides of the [five-sample split](#five-sample-join). This is one possible order for the two
+threads.
 
-If you move `Join()` immediately after `Start()`, can the two halves overlap? If you remove `Join()` instead, what
-guarantees that `z[1]` holds its expected value of 3 when `TwoThreads` returns?
+<a id="five-sample-join"></a>
+
+![For five samples the new thread owns indices 0 and 1, and the caller owns 2 through 4. While the caller waits at Join, the shared output can be 0, NaN, 6, 9, 12. The new thread writes 3 at index 1 and finishes before Join returns.](figures/thread-join.svg)
+
+Find the last write to the new thread's half. What guarantees that `z[1]` holds its expected value of 3 when
+`TwoThreads` returns? If you move `Join()` immediately after `Start()`, can the two halves overlap? What if you remove
+`Join()` instead?
 
 ## Check the result before you time it
 
