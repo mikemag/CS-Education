@@ -147,6 +147,18 @@ the serial version and get a feel for the overhead of TPL. At two, compare to `T
 fresh thread per recording. TPL has a thread pool and reuse threads. `Environment.ProcessorCount` gives the number of
 logical processors available to the process. Check it against your hardware.
 
+Suppose we run `ParallelForAvailable` on 15 samples with at least three logical processors available.
+In [one possible run](#parallel-for-samples), two pool threads help the caller. Read down each column.
+Where do you see one thread picking up more samples while the others are still working?
+
+<a id="parallel-for-samples"></a>
+
+![Time flows downward through three staggered columns. The caller handles 0–2 and later 5–6, pool thread 1 handles 3–4 and later 7–9, and pool thread 2 handles 10–11 and later 12–14. Each number is one call for one sample.](figures/parallel-for-samples.svg)
+
+Each number is a separate call to the loop body. Seeing three indices together tells us that one thread handled
+them in succession. How TPL handed out those indices internally is up to it. On another run, a different number
+of threads could take different portions of the recording. Every sample still gets its own answer in `z`.
+
 Add the three `ParallelFor` methods to `candidates` so we can make sure they work! For another quick comparison, use the
 Short run above with `--filter "*Serial" "*ParallelFor*"`. Surprising?
 
@@ -180,6 +192,18 @@ private void TransformInChunks(int chunkSize)
 [Benchmark] public void Chunk4096() => TransformInChunks(4_096);
 [Benchmark] public void Chunk5Million() => TransformInChunks(5_000_000);
 ```
+
+Check your last chunk against the [three calls to `TransformRange`](#parallel-for-chunks). With the cap at two,
+the caller and one pool thread share the recording in this run. Read down each column. This time each card is
+a whole chunk. Which thread writes sample 129?
+
+<a id="parallel-for-chunks"></a>
+
+![Time flows downward. The caller’s chunk 0 shows sample cells 0, 1, …, 63. The pool thread’s chunk 1 shows 64, 65, …, 127. Below it, chunk 2 fits just two cells, 128 and 129.](figures/parallel-for-chunks.svg)
+
+After the pool thread finishes chunk 1, it picks up chunk 2. Its loop starts at `2 * 64 = 128`, with two samples left.
+That thread processes both before the call returns. Another run could give chunk 2 to the caller. We chose how many
+samples belong to each call, and TPL still chooses which thread makes it.
 
 Add the four chunk methods to `candidates`. Predict which sizes will leave enough chunks for two workers at each
 recording length. A larger chunk spreads the cost of each loop-body call across more samples, but leaves fewer chunks
