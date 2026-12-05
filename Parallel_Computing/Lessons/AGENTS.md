@@ -39,3 +39,35 @@ three **chunks**.” Follow that order when a definition sounds like something a
 answers a question the reader has, and the exact cycle counts are welcome. Look for that moment when deciding
 where a table or a detailed explanation belongs.
 [Lesson 2, caches](02-processor-basics.md#caches-and-how-ludicrously-slow-memory-is)
+
+## Drawing lesson figures with Excalidraw
+
+- **Choose a question a student can answer by looking.** “Which lane makes the first write past the
+  worker’s boundary?” earns a drawing. “How many lanes does your machine use?” earns a run of the
+  program. Reuse an earlier figure when students can answer the new question by tracing it again.
+- **Lay out the worked example before styling it.** Take the indices, values, and bounds from the lesson
+  code. Give each sample a fixed-width cell. Align corresponding lanes across steps and use the same
+  cell width in side-by-side comparisons. In the [14-sample example](figures/simd-fourteen-samples.svg),
+  the split falls *between* indices 6 and 7. Brackets show which four samples fit together, and hatching
+  lets the student count each worker’s leftovers even in grayscale.
+- **Start from the nearest editable figure.** The [load–compute–store drawing](figures/simd-load-compute-store.excalidraw)
+  has the course lettering (Virgil, `fontFamily: 1`), warm paper (`#fffdf8`), dark ink (`#202d35`),
+  teal strokes (`#076c67`), and amber hatching. Keep the grid precise and use a light hand-drawn stroke
+  (`roughness: 1`). Keep labels as editable text and group cells with their labels so they move together.
+- **Keep one source for each figure.** A connected Excalidraw editor or MCP can edit the scene directly.
+  For repeated geometry, writing native `.excalidraw` JSON locally also works. Compute positions from
+  a shared origin and cell width, give elements unique IDs, and retain their seeds across revisions.
+  Save the scene and its matching SVG under the same basename in `Lessons/figures/`. Export the SVG
+  from the scene, or render both from the same layout data using Rough.js and the same font metrics.
+- **Check the picture where the student reads it.** Embed the SVG next to the worked example with a
+  relative Markdown link and alt text that conveys the result. Render it at lesson width and trace one
+  sample yourself. Check that arrows point the right way, brackets end at the intended cell edges, and
+  the lettering clears the hatching. Verify every displayed value or group against the code. For a
+  style comparison, show both versions at the same scale with identical content and layout.
+- **Revisit the workflow when a lesson gives us a reason.** If reviewing a figure takes repeated
+  exports and file handoffs, bring up an Excalidraw MCP connection. If collaborators need to edit the
+  same saved drawings across lessons, check whether Excalidraw+ would meet that need. Tell the
+  instructor what happened, which step would get easier, and the simplest option that would help.
+  Verify current capabilities and any price before recommending a change. Ask whether the benefit is
+  worth the setup or cost before connecting a service or changing plans. Keep using the local files
+  while the instructor considers it.

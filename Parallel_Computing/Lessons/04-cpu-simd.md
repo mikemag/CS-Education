@@ -16,28 +16,10 @@ Each position is a **lane**. A *packed add* pairs up the lanes of two registers 
 one instruction. That's an **element-wise** operation because each answer uses the inputs from its own lane.
 The loop index can stay in a general-purpose register.
 
-Here's what that looks like for samples 4 through 7. Each box is a vector register, with lane 0 on the left.
+How does sample 7 end up with a value of 14? Follow the highlighted cells from array index 7 into lane 3 and back.
 We've put a 2 in every lane of `v0` so all four samples get the same scale.
 
-```text
-1. Load four adjacent floats from each input array
-
-   Array in memory                         Vector register
-   x[4] through x[7]:  4, 5, 6, 7  ──load──►  v1  [  4 |  5 |  6 |  7 ]
-   y[4] through y[7]:  4, 5, 6, 0  ──load──►  v2  [  4 |  5 |  6 |  0 ]
-
-2. Multiply v0 and v1                 3. Add the product in v3 to v2
-
-   v0  [  2 |  2 |  2 |  2 ]             v3  [  8 | 10 | 12 | 14 ]
- × v1  [  4 |  5 |  6 |  7 ]           + v2  [  4 |  5 |  6 |  0 ]
-       ---------------------                 ---------------------
-   v3  [  8 | 10 | 12 | 14 ]             v3  [ 12 | 15 | 18 | 14 ]
-
-4. Store four adjacent floats in the output array
-
-   Vector register                         Array in memory
-   v3  [ 12 | 15 | 18 | 14 ]  ──store──►  z[4] through z[7]:  12, 15, 18, 14
-```
+![Four-lane SIMD example. Load x values (4, 5, 6, 7) into v1 and y values (4, 5, 6, 0) into v2. Multiply v0 by v1 to get (8, 10, 12, 14) in v3. Add v2 to v3 and store the results (12, 15, 18, 14) at z indices 4 through 7.](figures/simd-load-compute-store.svg)
 
 Look down lane 3. The loads put `x[7]` and `y[7]` in that position in two different registers. The multiply
 leaves its product in lane 3 of `v3`, and the add reuses that lane for the sum. One store writes all four
@@ -123,6 +105,8 @@ With four lanes, 14 samples give us three full vectors and two leftovers. Now sp
 `TwoThreadsSimd` does. Each half gets one full vector and *three* leftovers. Just moving the boundary
 took us from two scalar samples to six.
 
+![One worker fits three four-lane vectors and handles indices 12 and 13 individually. Split at index 7, the first worker has a scalar tail at 4–6 and the second at 11–13, for six scalar samples total.](figures/simd-fourteen-samples.svg)
+
 Count full vectors and leftovers **per worker**. For a range of length `n` and a width of `w`, those counts
 are `n / w` (integer division) and `n % w`. Try it for the two workers at length 1,003 using your machine's width.
 
@@ -137,12 +121,9 @@ catch any store that crosses its boundary.
 2. Call `SensorMap.VectorRange(x, y, z, 2, start, end)`. Every owned index should contain `2 * i + 1`.
    Everywhere else, `float.IsNaN(z[i])` should still be true.
 
-   Say `width = 4`. The arrays have 16 slots, and `end = 2 + 4 + 1 = 7`. The bars mark the worker's range.
+   Say `width = 4`. The arrays have 16 slots, and `end = 2 + 4 + 1 = 7`.
 
-   ```text
-   index   0   1 |   2   3   4   5   6 |   7   8   9  10  11  12  13  14  15
-   z     NaN NaN |   5   7   9  11  13 | NaN NaN NaN NaN NaN NaN NaN NaN NaN
-   ```
+   ![One four-lane store covers indices 2 through 5, and the scalar tail writes 13 at index 6. All other slots stay NaN. A second four-lane store starting at 6 would also write to indices 7, 8, and 9, past the worker's exclusive end.](figures/simd-worker-boundary.svg)
 
    The vector store fills indices 2 through 5. That leaves just index 6 for the scalar tail. If we let a second
    vector store start at 6, it writes indices 6 through 9. Its first lane still belongs to this worker.
