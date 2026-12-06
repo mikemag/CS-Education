@@ -17,6 +17,8 @@ Choose **Debug** to step through the examples or **Release** to run the benchmar
 | 4      | [SIMD, scalar tails and two-worker ranges](04-cpu-simd/Program.cs)                                                                       | [Checks and benchmark results](04-cpu-simd/sample-output.md)    |
 | 4B     | [Trace reductions, masks, gathers, and widening](04b-advanced-simd/Program.cs)                                                           | [Console output](04b-advanced-simd/sample-output.md)            |
 | 5      | [Write a GPU kernel](05-gpu-execution/Program.cs) and [compare it with the CPU implementations](05-gpu-execution/RecordingBenchmarks.cs) | [All 39 benchmark cases](05-gpu-execution/benchmark-results.md) |
+| 7 | [Two CPU loop orders](07-matmul/Program.cs) | [Run the 3,072-square GPU chart](../07-matrix-multiplication.md) |
+| 8–10 | [Three GPU matrix kernels](08-gpu-matmul/MatrixKernels.cs) | [Rectangular NN example](../08-gpu-matrix-product.md#run-the-comparison) · [Run the K-stride experiment](../09-gpu-neighboring-threads.md#change-the-length-of-a-row) |
 
 The sample reports come from full .NET 10 Release runs on an Apple M4 Max. The benchmark projects ran one at a time at
 normal process priority.

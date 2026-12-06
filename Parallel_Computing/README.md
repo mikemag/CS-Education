@@ -15,11 +15,11 @@ Nvidia, AMD, or Apple Silicon.
 - [4B. Advanced SIMD](Lessons/04b-advanced-simd.md)
 - [5. GPU: your first kernel](Lessons/05-gpu-your-first-kernel.md)
 - [6. CUDA and GPU Architecture](Lessons/06-gpu-architecture.md)
-
-### Upcoming
-
-After Lesson 6 we'll get back to writing and running kernels, working toward data-parallel algorithms. I'll try to
-collect more web resources and links, too, and make a page specifically for that.
+- [7. How fast is one matrix multiply?](Lessons/07-matrix-multiplication.md)
+- [8. One GPU thread per output](Lessons/08-gpu-matrix-product.md)
+- [9. What do neighboring threads read?](Lessons/09-gpu-neighboring-threads.md)
+- [10. Sharing a tile](Lessons/10-gpu-shared-tiles.md)
+- [11. Reading a kernel you didn't write](Lessons/11-reading-a-matmul-kernel.md)
 
 ## Why?
 

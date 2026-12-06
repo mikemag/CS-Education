@@ -1,7 +1,10 @@
 <Project>
-  <!-- ILGPUC rewrites the two files that contain stream.Launch calls. -->
+  <!-- ILGPUC rewrites the source files that contain stream.Launch calls. -->
+  <PropertyGroup>
+    <GpuKernelSources Condition="'$(GpuKernelSources)' == ''">SensorKernels.cs;RecordingBenchmarks.Gpu.cs</GpuKernelSources>
+  </PropertyGroup>
   <ItemGroup>
-    <SensorKernelSource Include="SensorKernels.cs;RecordingBenchmarks.Gpu.cs" />
+    <SensorKernelSource Include="$(GpuKernelSources)" />
   </ItemGroup>
   <Target Name="SelectGpuBackend">
     <Error Condition="'$(ILGPUBackend)' != 'Metal' and '$(ILGPUBackend)' != 'Cuda' and '$(ILGPUBackend)' != 'OpenCL'"

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <GpuKernelSources>MatrixKernels.cs</GpuKernelSources>
+    <ILGPUBackend Condition="'$(ILGPUBackend)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">Metal</ILGPUBackend>
+  </PropertyGroup>
+  <Import Project="../../../GPU/examples/csharp/ILGPU_Verify/tooling/ClassroomPackages.props" />
+  <ItemGroup>
+    <Compile Include="../07-matmul/MatrixMath.cs" Link="MatrixMath.cs" />
+  </ItemGroup>
+  <Import Project="../05-gpu-execution/SensorKernels.targets" />
+</Project>
