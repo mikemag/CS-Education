@@ -67,7 +67,7 @@ Use the rectangular check to verify both mappings against the CPU for the layer 
 
 ## Change the length of a row
 
-On the Apple M4 Max, adding 0.78% more work took about 11% more time for the down-column mapping. To explore that result, change the distance between the A values neighboring threads request. [Lesson 9’s down-column drawing](../figures/matmul-down-column.svg)
+On the Apple M4 Max, adding 0.78% more work took about 10% more time for the down-column mapping. To explore that result, change the distance between the A values neighboring threads request. [Lesson 9’s down-column drawing](../figures/matmul-down-column.svg)
 
 Keep the output at 2,048 rows × 2,048 columns. Run once with `K = 2048` features and again with `K = 2064`. The first 2,048 terms use the same inputs and weights. Sixteen extra terms add **0.78%** more arithmetic and move the start of each later row of A. A **row stride** is the distance from one row’s start to the next.
 
@@ -92,7 +92,7 @@ The inputs and output buffer are already on the GPU. Each time below is the medi
 
 | Apple M4 Max, Metal | K = 2,048 | K = 2,064 | Longer / shorter time |
 |---|---:|---:|---:|
-| Down a column | 41.01 ms | 45.55 ms | 1.11× |
-| Across a row | 30.37 ms | 30.66 ms | 1.01× |
+| Down a column | 41.02 ms | 45.30 ms | 1.10× |
+| Across a row | 30.28 ms | 30.50 ms | 1.01× |
 
-Down a column, the distance between neighboring A requests grew from 8,192 to 8,256 bytes. The longer product took about **11% more time** in that mapping and **1% more** across a row. The code tells us exactly which addresses changed. Measuring how many requests reached a particular cache or device memory would take hardware counters.
+Down a column, the distance between neighboring A requests grew from 8,192 to 8,256 bytes. The longer product took about **10% more time** in that mapping and **1% more** across a row. The code tells us exactly which addresses changed. Measuring how many requests reached a particular cache or device memory would take hardware counters.

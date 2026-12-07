@@ -1,10 +1,10 @@
 # 7. How fast is one matrix multiply?
 
-**163 ms, 105 ms, 49 ms.** Three GPU kernels multiplied the same pair of 3,072 × 3,072 matrices. They produced the same 9,437,184 answers on the same Apple M4 Max. Here's the naïve version in one sentence: each thread owns one output cell, walks across one row of the first matrix and down one column of the second, and adds up the pairwise products.
+**158 ms, 101 ms, 48 ms.** Three GPU kernels multiplied the same pair of 3,072 × 3,072 matrices. They produced the same 9,437,184 answers on the same Apple M4 Max. Here's the naïve version in one sentence: each thread owns one output cell, walks across one row of the first matrix and down one column of the second, and adds up the pairwise products.
 
-![Three GPU kernels on the same square product. Numbering threads down a column gives 355 GFLOP/s in 163.19 ms. Numbering them across a row gives 553 GFLOP/s in 104.83 ms. Sharing input tiles gives 1,179 GFLOP/s in 49.17 ms.](figures/matmul-gpu-throughput.svg)
+![Three GPU kernels on the same square product. Numbering threads down a column gives 367 GFLOP/s in 157.92 ms. Numbering them across a row gives 573 GFLOP/s in 101.21 ms. Sharing input tiles gives 1,212 GFLOP/s in 47.83 ms.](figures/matmul-gpu-throughput.svg)
 
-All three give each thread one output cell. In the first kernel, neighboring threads get cells **down a column** of the answer. In the second, they get cells **across a row**. That small change cuts the time from 163.19 to 104.83 milliseconds. Divide the old time by the new one and you get a **1.56× speedup**. In the third kernel, threads also share pieces of the inputs they need in common. That brings the total speedup to **3.32×**.
+All three give each thread one output cell. In the first kernel, neighboring threads get cells **down a column** of the answer. In the second, they get cells **across a row**. That small change cuts the time from 157.92 to 101.21 milliseconds. Divide the old time by the new one and you get a **1.56× speedup**. In the third kernel, threads also share pieces of the inputs they need in common. That brings the total speedup to **3.30×**.
 
 The bars show **throughput** in GFLOP/s (billions of floating-point operations per second). Count one multiply and one add per term and each kernel does `2 × 3072³ ≈ 58 billion` operations. Doing that much work in less time gives you a longer bar. The inputs and output buffer were already on the GPU. Each time is the median of nine launches after warm-up, including the wait for the answer. [Run the square GPU benchmark](08-gpu-matrix-product.md#run-the-comparison)
 
@@ -82,7 +82,7 @@ Here are the times for the **rectangular layer in the drawing**: `(384 × 256) �
 
 | CPU loop order | What the innermost loop reads from B | Time per product |
 |---|---|---:|
-| `row, col, k` | One column, 2,048 bytes between weights | **31.983 ms** |
-| `row, k, col` | One row, 4 bytes between weights | **26.699 ms** |
+| `row, col, k` | One column, 2,048 bytes between weights | **32.362 ms** |
+| `row, k, col` | One row, 4 bytes between weights | **26.577 ms** |
 
-Same CPU, same 50 million multiply-adds. Changing the walk through memory gave us about **1.20×** the throughput. Keep the **31.983 ms** time for the straightforward version. In [Lesson 8](08-gpu-matrix-product.md) we'll give its dot-product loop to a GPU thread and time this same rectangular product again.
+Same CPU, same 50 million multiply-adds. Changing the walk through memory gave us about **1.22×** the throughput. Keep the **32.362 ms** time for the straightforward version. In [Lesson 8](08-gpu-matrix-product.md) we'll give its dot-product loop to a GPU thread and time this same rectangular product again.

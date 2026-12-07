@@ -1,6 +1,6 @@
 # 8. One GPU thread per output
 
-**33.156 ms on one CPU thread. 1.189 ms on the GPU.** Both computed the rectangular layer from Lesson 7 on an Apple M4 Max. We started with the input arrays on the CPU and stopped when the caller had the output array back. Even with the copies, the GPU ran the familiar dot-product loop about **28× faster**.
+**32.362 ms on one CPU thread. 1.750 ms on the GPU.** Both computed the rectangular layer from Lesson 7 on an Apple M4 Max. We started with the input arrays on the CPU and stopped when the caller had the output array back. Even with the copies, the GPU ran the familiar dot-product loop about **18.5× faster**.
 
 ## Which output does a thread own?
 
@@ -88,8 +88,8 @@ Look for `C[50,87] = -100` in the CPU reference and `Lesson 8: verified 384 x 51
 
 ## How much time goes into getting the answer back?
 
-In the M4 Max run below, the Lesson 8 kernel took **0.349 ms** with the inputs and output buffer already on the GPU. That timer covers launch through completion. Starting with CPU arrays and returning a CPU array took **1.189 ms**, including allocation, upload, and readback. Compare that second time with the CPU bars. All five bars start and end with the data in the same place. Each is the median of 15 calls after three warm-ups. [Timing code](examples/08-gpu-matmul/Program.cs)
+In the M4 Max run below, the Lesson 8 kernel took **0.318 ms** with the inputs and output buffer already on the GPU. That timer covers launch through completion. Starting with CPU arrays and returning a CPU array took **1.750 ms**, including allocation, upload, and readback. Compare that second time with the CPU bars. All five bars start and end with the data in the same place. Each is the median of 15 calls after three warm-ups. [Timing code](examples/08-gpu-matmul/Program.cs)
 
-![End-to-end times for the rectangular layer. The CPU loop orders took 33.156 and 27.172 ms. The across-row GPU kernel took 1.189 ms, the down-column kernel 0.880 ms, and the shared-tile kernel 0.719 ms. The lower panel enlarges the three GPU bars.](figures/matmul-end-to-end.svg)
+![End-to-end times for the rectangular layer. The CPU loop orders took 32.362 and 26.577 ms. The across-row GPU kernel took 1.750 ms, the down-column kernel 0.789 ms, and the shared-tile kernel 0.533 ms. The lower panel enlarges the three GPU bars.](figures/matmul-end-to-end.svg)
 
-For the two flat mappings, the order depends on what we time. Down a column finished first in the end-to-end chart. With the buffers already on the GPU, across a row finished first on the same inputs (0.349 ms versus 0.405 ms). In [Lesson 9](09-gpu-neighboring-threads.md) we’ll use the resident timer and follow neighboring threads through one load to see which addresses they request together.
+For the two flat mappings, the order depends on what we time. Down a column finished first in the end-to-end chart. With the buffers already on the GPU, across a row finished first on the same inputs (0.318 ms versus 0.368 ms). In [Lesson 9](09-gpu-neighboring-threads.md) we’ll use the resident timer and follow neighboring threads through one load to see which addresses they request together.

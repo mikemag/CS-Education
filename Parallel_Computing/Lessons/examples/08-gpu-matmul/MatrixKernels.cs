@@ -6,7 +6,7 @@ enum MatrixKernel { AcrossRow, DownColumn, Tiled }
 
 static class MatrixKernels
 {
-    public const int MaxWidth = 16;
+    public const int MaxTileWidth = 16;
 
     public static void Launch(AcceleratorStream stream, MatrixKernel kernel, int width,
         int M, int K, int N, View a, View b, View c)
@@ -23,11 +23,11 @@ static class MatrixKernels
             return;
         }
 
-        if (width > MaxWidth || M % width != 0 || N % width != 0 || K % width != 0)
+        if (width > MaxTileWidth || M % width != 0 || N % width != 0 || K % width != 0)
             throw new System.ArgumentException("Use whole tiles within the shared arrays.");
         int blockCols = N / width;
         var config = new KernelConfig((M / width) * blockCols, width * width);
-        stream.Launch(in config, _ => Tiled(a, b, c, K, N, width, blockCols));
+        stream.Launch(in config, _ => Tiled(a, b, c, K, N, width));
     }
 
     internal static void MultiplyOneOutput(View a, View b, View c, int K, int N)
@@ -58,16 +58,16 @@ static class MatrixKernels
         c[row * N + col] = sum;
     }
 
-    internal static void Tiled(View a, View b, View c, int K, int N,
-        int width, int blockCols)
+    internal static void Tiled(View a, View b, View c, int K, int N, int width)
     {
+        int blockCols = N / width;
         int block = (int)Grid.Index;
         int localRow = Group.Index / width;
         int localCol = Group.Index % width;
         int row = (block / blockCols) * width + localRow;
         int col = (block % blockCols) * width + localCol;
-        var tileA = Group.GetSharedMemory<float>(MaxWidth * MaxWidth);
-        var tileB = Group.GetSharedMemory<float>(MaxWidth * MaxWidth);
+        var tileA = Group.GetSharedMemory<float>(MaxTileWidth * MaxTileWidth);
+        var tileB = Group.GetSharedMemory<float>(MaxTileWidth * MaxTileWidth);
 
         float sum = 0;
         for (int start = 0; start < K; start += width)
