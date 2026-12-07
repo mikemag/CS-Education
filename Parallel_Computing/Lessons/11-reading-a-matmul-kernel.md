@@ -1,43 +1,43 @@
 # 11. Reading a kernel you didn't write
 
-Open Simon Boehm's [CUDA matrix multiplication worklog](https://siboehm.com/articles/22/CUDA-MMM) and look at his opening table. On an NVIDIA A6000 his naïve GPU kernel reached **309 GFLOP/s** and his shared-memory kernel reached **2,980 GFLOP/s**, about **9.6×** as fast. A GFLOP/s is a billion floating-point operations per second. A multiply-add counts as two. His table compares GPU computation with a tuned NVIDIA library, cuBLAS. Our opening chart uses the same throughput units for a 3,072-square product on an Apple GPU. Compare the changes between successive kernels within each chart; the hardware and matrix sizes differ.
+At the end of Lesson 10, each thread still read two values from shared memory for every multiply. What if it could use one of those values again? Simon Boehm tries that idea in his CUDA matrix multiplication worklog. Look at rows 3 and 4 of his opening table. His shared-tile kernel reaches **2,980 GFLOP/s** on an NVIDIA A6000. The next kernel reaches **8,475 GFLOP/s** on the same GPU. [Boehm’s worklog and timing table](https://siboehm.com/articles/22/CUDA-MMM)
 
-You already know his first three algorithms. Enter at [Kernel 3, Shared Memory Cache-Blocking](https://siboehm.com/articles/22/CUDA-MMM#kernel-3-shared-memory-cache-blocking). Put his tiled loop beside the drawing below. We'll use **our** dimensions and tile width to translate the code.
+You already know his Kernel 3. Here’s the multiply from our inner loop alongside his. In both kernels, a thread reads across a shared row of A and down a shared column of B. Our `j` and his `dotIdx` select the same term in the dot product. [Kernel 3 in the worklog](https://siboehm.com/articles/22/CUDA-MMM#kernel-3-shared-memory-cache-blocking)
 
-![The fixed output tile from Lesson 10. Follow the arrow right through A, down through B, and keep the C pointer at the marked output tile.](figures/matmul-global-tiles.svg)
-
-## Where his names come from
-
-Some declarations are just above the excerpt in the [complete Kernel 3 source](https://github.com/siboehm/SGEMM_CUDA/blob/master/src/kernels/3_kernel_shared_mem_blocking.cuh). Here is the setup for reading that loop:
-
-| Names in the listing | Who supplies them and what they locate |
+| Our Lesson 10 | Boehm’s Kernel 3 |
 |---|---|
-| `M, K, N` and pointers `A, B, C` | The caller passes the dimensions and the starting addresses of the three global arrays. The row widths are `K`, `N` and `N`, respectively. |
-| `BLOCKSIZE` | The caller selects a compile-time tile width. Picture our width of 16 as you trace it. |
-| `cRow, cCol` | CUDA supplies a 2D block index. His code assigns `blockIdx.x` to the **block row** and `blockIdx.y` to the **block column**. For the highlighted tile starting at C row 48, column 80, the block coordinates are `(48/16, 80/16) = (3,5)`. |
-| `threadRow, threadCol` | CUDA supplies `threadIdx.x`, the local ID for his 1D block. He divides it by the tile width for the local row and takes the remainder for the column. ID 39 gives `(2,7)`. |
-| `As, Bs` | The kernel declares two shared arrays per block. These are our `tileA` and `tileB`. |
-| `bkIdx, dotIdx, tmp` | The outer loop sets the first feature of the round, the inner loop selects a term inside the tile, and the thread keeps its dot product in `tmp` across rounds. |
-| `alpha, beta` | The caller supplies the scalars in the final write, `C = alpha*(A×B) + beta*C`. Use 1 and 0 with an initially zero C to recover our product. The single-precision operation is called *SGEMM*. |
+| `sum +=`<br>`tileA[localRow * width + j] *`<br>`tileB[j * width + localCol];` | `tmp +=`<br>`As[threadRow * BLOCKSIZE + dotIdx] *`<br>`Bs[dotIdx * BLOCKSIZE + threadCol];` |
 
-## Read the pointer updates against the drawing
+## A reading aid for Kernel 3
 
-A C++ pointer to `float` holds a starting address. Adding 16 advances it by **16 floats**. Boehm first moves the three pointers to the origins for this block. For block row 3 and block column 5, those are `A[48,0]`, `B[0,80]` and `C[48,80]`. Now follow the arrows for one round:
+If you’re tracing the CUDA around that multiply, the pointer updates are easiest to read against our sliding tiles. (You can also [pick up at Kernel 4](#pick-up-at-kernel-4) now.)
 
-| Our C# loop | His CUDA loop |
+![Lesson 10’s tiles. A moves right by one tile width, B moves down by the same number of rows, and the block keeps its tile of C.](figures/matmul-global-tiles.svg)
+
+Our C# loop advances `start`. Boehm moves the starting addresses, or **pointers**, for his next two loads. Adding one to a pointer to a float moves it by one float. His `BLOCKSIZE` is the edge of a Kernel 3 tile, our `width`.
+
+| In his outer loop | In our drawing |
 |---|---|
-| `start += width` moves the next A load 16 columns right. | `A += BLOCKSIZE` advances the A pointer by 16 floats. |
-| The same `start` moves the next B load 16 rows down. | `B += BLOCKSIZE * N` advances the B pointer by `16 × 512 = 8,192` floats. |
-| `c[row*N + col]` uses the original buffer and global coordinates. | The C pointer stays at the tile origin. Its final subscript uses local row and column, still with global row width `N`. |
+| `A += BLOCKSIZE` | Move right one tile width in A. |
+| `B += BLOCKSIZE * N` | Move down one tile height in B. Each row has `N` floats. |
 
-By the third round the A pointer begins at offset **12320** and the B pointer at **16464**. Thread 39 fills its slot in each shared array, waits at `__syncthreads()` (our `Group.Barrier()`), and uses the shared values in its dot product. He advances his global pointers before doing the multiplies. That's safe because the round's inputs are already in shared memory. The second barrier protects those inputs until all readers finish.
+The block keeps its C pointer at the corner of its output tile. It can move the A and B pointers as soon as the inputs are in shared memory. The two calls to `__syncthreads()` do the job of our two barriers. At the first barrier, the threads wait until both tiles are full. At the second, they wait until everyone has finished reading those tiles.
+
+A few names come from outside the excerpt. [Complete Kernel 3 source](https://github.com/siboehm/SGEMM_CUDA/blob/master/src/kernels/3_kernel_shared_mem_blocking.cuh)
+
+| Names | Where they come from |
+|---|---|
+| `M, K, N` and `A, B, C` | The caller passes the dimensions and the starting addresses. A has shape M × K, B has shape K × N, and C has shape M × N. The caller selects `BLOCKSIZE` at compile time. |
+| `cRow, cCol` and `threadRow, threadCol` | CUDA supplies the block coordinates and the thread ID. Boehm takes the block row and column from `blockIdx.x` and `blockIdx.y`. He divides the thread ID by `BLOCKSIZE` for its local row and takes the remainder for its local column. |
+| `bkIdx, dotIdx, tmp` | The outer loop sets the round’s first feature. The inner loop picks a feature within the round. The thread keeps its running sum in `tmp`. |
+| `alpha, beta` | The caller supplies these for the final write, `C = alpha*(A×B) + beta*C`. With 1 and 0 and an initially zero C, we get our matrix product. |
 
 ## Pick up at Kernel 4
 
-Give one thread two outputs in the same column. At `k = 0`, our dense layer gives the top output a first term of `−3 × 2` and the next output a first term of `−2 × 2`. Both use the same weight. Follow the amber arrows, then find where Boehm keeps that weight in [Kernel 4's inner loop](https://siboehm.com/articles/22/CUDA-MMM#kernel-4-1d-blocktiling-for-calculating-multiple-results-per-thread).
+In Lesson 10 all three tiles were square, so one `width` described them all. Boehm changes their shapes in Kernel 4. Here’s one block during one round, with the names and sizes he chose.
 
-![One B value, B at row 0 and column 87, feeds two running sums. Each output uses a different A row.](figures/matmul-two-outputs.svg)
+![The A tile has BM = 64 rows and BK = 8 features. The B tile has the same 8 features and BN = 64 columns. In the 64 × 64 output tile, one thread owns a vertical strip of TM = 8 cells in one column.](figures/matmul-kernel4-tiles.svg)
 
-He calls it `Btmp`. The kernel reads one weight from shared memory into that thread-local variable, then reuses it while changing the output row. `threadResults` holds one running sum per output. The loop counter `resIdx` picks the sum, and the compile-time setting `TM` gives the number of output rows assigned to this thread. The sketch shows two; his example uses eight. In the same diagram, `BM` and `BN` give the output tile's height and width, and `BK` is the number of features processed in a round.
+Boehm opens with the size of the block’s shared memory. You can read his arithmetic right off the two input tiles. A contributes 64 × 8 floats and B contributes 8 × 64, for **1,024 floats** in all. That 8 is `BK`, the **features per round**. Over in C, `TM` counts **output rows per thread**. He chose 8 for that too. Each cell in the amber strip gets its own running sum in the thread’s `threadResults` array.
 
-From here, follow his worklog in order. The performance discussion at the end of Kernel 3 is worth a second look once you've seen `Btmp`: the instruction listing shows two shared loads for one multiply-add. Now you know exactly which load Kernel 4 can reuse. [Kernel 3 profiling discussion](https://siboehm.com/articles/22/CUDA-MMM#occupancy-calculation-for-kernel-3)
+Open Kernel 4 and find the line that loads the weight into `Btmp`. **How many output sums use that weight before the thread loads another one?** Look at the loop immediately below the load. Its counter `resIdx` visits one sum for each cell in the strip, from 0 through `TM - 1`. That gives you eight sums from one shared read of B. [Continue with Kernel 4 in Boehm’s worklog](https://siboehm.com/articles/22/CUDA-MMM#kernel-4-1d-blocktiling-for-calculating-multiple-results-per-thread)
