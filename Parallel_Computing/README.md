@@ -55,10 +55,14 @@ giving you that background first so you're armed to go read more elsewhere.
 I chose the topics, their order, and what I wanted each lesson to cover. For lessons 1–3, I used AI to get a first
 draft, then rewrote about 80% of each.
 
-For lessons 4 and 4B, I tried a different approach. I chose the examples and references, worked out the details I
-wanted to explain, and guided OpenAI’s Codex as it drafted the lessons in a style closer to my own. For the upcoming
-lessons, I plan to keep refining [those instructions](Lessons/AGENTS.md) so I can spend less time getting from an
-outline to a more complete result.
+For lessons 4 and 4B, I tried a different approach. I chose the examples and references, worked out the details I wanted
+to explain, and guided OpenAI’s Codex as it drafted the lessons in a style closer to my own. I continued this process
+with lessons 5-11, improving my agent guidance along the way. At this point Codex largely generates each lesson after
+3-5 rounds of iterative feedback. The feedback tends to be about visual clarity of the figures, presentation order, and
+ensuring it introduces concepts smoothly without assuming the reader has already read the entire upcoming lesson.
+
+For future lessons I plan to keep refining [those instructions](Lessons/AGENTS.md) so I can spend less time getting from
+an outline to a more complete result.
 
 ## Student PRs
 
