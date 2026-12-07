@@ -84,12 +84,12 @@ Start with the rectangular layer and this lesson’s kernel. Choose the command 
 | CUDA | `dotnet run -c Release -p:ILGPUBackend=Cuda -- 8` |
 | OpenCL | `dotnet run -c Release -p:ILGPUBackend=OpenCL -- 8` |
 
-Look for `C[50,87] = -100` in the CPU reference and `Lesson 8: verified 384 x 512 outputs (K = 256).` when the GPU check passes. The `-- 8` run times both CPU loops and this GPU kernel. To include the GPU kernels from Lessons 9 and 10 in the same rectangular comparison, replace `8` with `10`. Use `square` for Lesson 7’s 3,072-square benchmark. Its first two bars compare the two thread assignments we’ll study in Lesson 9.
+Look for `C[50,87] = -100` in the CPU reference and `Lesson 8: verified 384 x 512 outputs (K = 256).` when the GPU check passes. The `-- 8` run times both CPU loops and this GPU kernel. Your GPU results are labeled `across a row`.
 
-## How much time goes into getting the answer back?
+## How long did the rectangular layer take?
 
-In the M4 Max run below, the Lesson 8 kernel took **0.318 ms** with the inputs and output buffer already on the GPU. That timer covers launch through completion. Starting with CPU arrays and returning a CPU array took **1.750 ms**, including allocation, upload, and readback. Compare that second time with the CPU bars. All five bars start and end with the data in the same place. Each is the median of 15 calls after three warm-ups. [Timing code](examples/08-gpu-matmul/Program.cs)
+In the top panel, find **CPU · row, column, k** and **GPU · across a row**. Those are the two versions you just read side by side. On the M4 Max they took **32.362 ms** and **1.750 ms**. Both timers start with the inputs on the CPU and stop when the output is back on the CPU. The GPU bar includes allocation, upload, and readback. The down-column and shared-tile bars preview Lessons 9 and 10. Each bar is the median of 15 calls after three warm-ups. [Timing code](examples/08-gpu-matmul/Program.cs)
 
 ![End-to-end times for the rectangular layer. The CPU loop orders took 32.362 and 26.577 ms. The across-row GPU kernel took 1.750 ms, the down-column kernel 0.789 ms, and the shared-tile kernel 0.533 ms. The lower panel enlarges the three GPU bars.](figures/matmul-end-to-end.svg)
 
-For the two flat mappings, the order depends on what we time. Down a column finished first in the end-to-end chart. With the buffers already on the GPU, across a row finished first on the same inputs (0.318 ms versus 0.368 ms). In [Lesson 9](09-gpu-neighboring-threads.md) we’ll use the resident timer and follow neighboring threads through one load to see which addresses they request together.
+Now find `resident` in your output. On the M4 Max it was **0.318 ms** for the same across-row kernel. This timer starts with all three buffers already on the GPU and measures from launch through completion. In Lesson 9 we’ll look inside that time. When one thread reads a weight from B, what are its neighbors reading? [Lesson 9, What do neighboring threads read?](09-gpu-neighboring-threads.md)

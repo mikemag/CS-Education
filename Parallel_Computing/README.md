@@ -15,11 +15,30 @@ Nvidia, AMD, or Apple Silicon.
 - [4B. Advanced SIMD](Lessons/04b-advanced-simd.md)
 - [5. GPU: your first kernel](Lessons/05-gpu-your-first-kernel.md)
 - [6. CUDA and GPU Architecture](Lessons/06-gpu-architecture.md)
+
+### Matrix multiplication on the GPU
+
+How much faster can we multiply the same two matrices just by changing how threads get the data? In Lessons 7–11
+we follow one neural-network layer from three CPU loops to a GPU kernel whose threads share tiles. You can run the
+examples on your machine. By Lesson 11 you’ll be ready to pick up Simon Boehm’s CUDA matrix multiplication worklog
+at Kernel 4, where one thread starts computing several outputs.
+
 - [7. How fast is one matrix multiply?](Lessons/07-matrix-multiplication.md)
 - [8. One GPU thread per output](Lessons/08-gpu-matrix-product.md)
 - [9. What do neighboring threads read?](Lessons/09-gpu-neighboring-threads.md)
 - [10. Sharing a tile](Lessons/10-gpu-shared-tiles.md)
 - [11. Reading a kernel you didn't write](Lessons/11-reading-a-matmul-kernel.md)
+
+To reproduce the opening chart, use
+the [3,072-square GPU benchmark](Lessons/examples/README.md#run-the-square-gpu-benchmark).
+To follow the smaller layer in the drawings, start
+with [Lesson 8’s rectangular run](Lessons/08-gpu-matrix-product.md#run-the-comparison).
+
+### Upcoming
+
+I'd like to add a lesson on data-parallel algorithms and building blocks. Copying, merging, prefix sums, reductions,
+reordering, searching, set operations, sorting, and generalized transformations. I'll decide after I see how far
+students get with the current material.
 
 ## Why?
 

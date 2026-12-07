@@ -40,9 +40,17 @@ That factor of 16 counts individual float loads in the code. As we saw in Lesson
 
 ## The whole kernel
 
-**Host parameters.** `a`, `b`, `c` are global buffer views, `N = 512` sets the B and C row width, `K = 256` sets the A row width and dot-product length, and `width = 16` sets the tile edge. Inside the kernel, `blockCols = N / width` gives the number of tiles across C. Here 512 columns divided by 16 columns per tile gives 32. This version requires `M`, `K` and `N` to be multiples of `width`. The host checks that before launching. This lets every thread participate through both barriers, including threads on the last tile.
+For our rectangular layer, C has `M = 384` rows and `N = 512` columns. The host chooses `width = 16` and launches one block per output tile, with one thread for each cell. It passes the global buffer views `a`, `b`, and `c` and the dot-product length `K = 256`. The host checks that all three dimensions are multiples of the tile width. [Runnable host launch](examples/08-gpu-matmul/MatrixKernels.cs)
 
-**Launch parameters.** ILGPU supplies `Grid.Index` and `Group.Index`. Dividing the local thread ID by the tile width gives its row inside the tile. The remainder gives its column. Adding those coordinates to the tile origin locates the output. The outer loop sets `start` to 0, 16, 32, …, 240. The inner loop's `j` selects a term from 0 to 15 inside the current pair of tiles.
+```csharp
+int blockCols = N / width;
+var config = new KernelConfig((M / width) * blockCols, width * width);
+stream.Launch(in config, _ => Tiled(a, b, c, K, N, width));
+```
+
+The first argument to `KernelConfig` counts blocks. The output fits 24 tiles down (`M / width`) and 32 across (`blockCols`), so the host launches **768 blocks**. The second counts threads per block. Each 16 × 16 tile needs **256 threads**.
+
+Inside the kernel, `Grid.Index` identifies the block and `Group.Index` identifies the thread within it. Dividing the local thread ID by the tile width gives its row inside the tile. The remainder gives its column. Adding those coordinates to the tile origin locates the output. The outer loop sets `start` to 0, 16, 32, …, 240. The inner loop's `j` selects a term from 0 to 15 inside the current pair of tiles.
 
 **Shared memory.** `MaxTileWidth` is the largest tile edge this kernel supports. We chose 16, so `tileA` and `tileB` each reserve space for 16 × 16 = 256 floats per block at compile time. `width` is the tile edge for this run. The small check uses `width = 2` and fills the first four slots in each array.
 
@@ -76,7 +84,7 @@ internal static void Tiled(View a, View b, View c, int K, int N, int width)
 }
 ```
 
-Find the two calls to `Group.Barrier()` in the loop. Above the first, each thread writes its own slot in both shared arrays. Between the calls, it reads across a shared row and down a shared column. After the second call, `start += width` selects the next pair of input tiles. The declaration of `sum` sits outside that loop, so previous rounds’ products still count when the thread writes its answer.
+Look at where the thread sets `sum = 0`, just before the loop over `start`. When the block refills its shared tiles, each thread still has its own partial sum. After the last tile, it writes that sum to C.
 
 ## What showed up on the clock
 

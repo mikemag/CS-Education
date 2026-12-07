@@ -4,9 +4,9 @@
 
 ![Three GPU kernels on the same square product. Numbering threads down a column gives 367 GFLOP/s in 157.92 ms. Numbering them across a row gives 573 GFLOP/s in 101.21 ms. Sharing input tiles gives 1,212 GFLOP/s in 47.83 ms.](figures/matmul-gpu-throughput.svg)
 
-All three give each thread one output cell. In the first kernel, neighboring threads get cells **down a column** of the answer. In the second, they get cells **across a row**. That small change cuts the time from 157.92 to 101.21 milliseconds. Divide the old time by the new one and you get a **1.56× speedup**. In the third kernel, threads also share pieces of the inputs they need in common. That brings the total speedup to **3.30×**.
+All three kernels give each thread one output cell. In the top bar, neighboring threads get cells **down a column** of the answer. We’ll build the kernel in the middle bar first. It gives consecutive threads consecutive outputs **across a row**, just as we gave consecutive threads consecutive samples in Lesson 5. That small change cuts the time from 157.92 to 101.21 milliseconds. Divide the old time by the new one and you get a **1.56× speedup**. In the bottom bar, threads also share pieces of the inputs they need in common. That brings the total speedup to **3.30×**.
 
-The bars show **throughput** in GFLOP/s (billions of floating-point operations per second). Count one multiply and one add per term and each kernel does `2 × 3072³ ≈ 58 billion` operations. Doing that much work in less time gives you a longer bar. The inputs and output buffer were already on the GPU. Each time is the median of nine launches after warm-up, including the wait for the answer. [Run the square GPU benchmark](08-gpu-matrix-product.md#run-the-comparison)
+The bars show **throughput** in GFLOP/s (billions of floating-point operations per second). Count one multiply and one add per term and each kernel does `2 × 3072³ ≈ 58 billion` operations. Doing that much work in less time gives you a longer bar. The inputs and output buffer were already on the GPU. Each time is the median of nine launches after warm-up, including the wait for the answer. [Run the square GPU benchmark](examples/README.md#run-the-square-gpu-benchmark)
 
 ## The product inside a dense layer
 
@@ -78,7 +78,7 @@ For a pencil-sized check, run `dotnet run -c Release` in the [CPU example direct
 
 ## What did changing the CPU loop order buy us?
 
-Here are the times for the **rectangular layer in the drawing**: `(384 × 256) × (256 × 512)`. Both methods ran on one CPU thread on the Apple M4 Max, starting with the input arrays in CPU memory and returning a newly allocated output array. These are medians of 15 Release calls per method after three warm-ups. [Run the rectangular comparison](08-gpu-matrix-product.md#run-the-comparison)
+Here are the times for the **rectangular layer in the drawing**: `(384 × 256) × (256 × 512)`. Both methods ran on one CPU thread on the M4 Max, starting with the input arrays in CPU memory and returning a newly allocated output array. These are medians of 15 Release calls per method after three warm-ups. [Run the rectangular comparison](08-gpu-matrix-product.md#run-the-comparison)
 
 | CPU loop order | What the innermost loop reads from B | Time per product |
 |---|---|---:|
