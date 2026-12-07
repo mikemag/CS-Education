@@ -1,10 +1,16 @@
 # 10. Sharing a tile
 
-Block 101 owns rows 48–63 and columns 80–95 of our layer's output. Keep that square fixed in **C**. Its threads need exactly those rows of **A** and exactly those columns of **B**. The arrows below show how to cover all 256 terms of the product, sixteen at a time.
+In Lesson 9 we saw four outputs in row 50 use the same input, `A[50,37]`. Now look one row lower. The dot products for `C[50,87]` and `C[51,87]` both need the weight `B[37,87]`. Let's give one block a rectangle of outputs so its threads can share **both** inputs. We'll choose a **16 × 16 patch**, or **tile**, for 256 threads. Each thread still owns one output and keeps its own sum.
+
+Our layer has 512 output columns, so 32 tiles fit across. Block 101 sits in block row 3, block column 5 (`101 = 3 × 32 + 5`). Its top-left output is therefore at row `3 × 16 = 48`, column `5 × 16 = 80`. Inside the tile we number threads across each row. Thread 39 is at local row 2, column 7 (`39 = 2 × 16 + 7`). In the drawing you can follow it to our familiar `C[50,87]`.
+
+![Block 101 starts at C[48,80]. In local column 7, thread IDs 7, 23, 39 and 55 own consecutive rows, including thread 39 at C[50,87].](figures/matmul-edge-block.svg)
+
+Keep that square fixed in C. The threads need rows 48–63 of A and columns 80–95 of B. Follow the arrows to see how they cover the 256 features, sixteen at a time.
 
 ![Across the large matrices, block 101's 16 by 16 output tile stays fixed. A tiles move right along rows 48 through 63, and B tiles move down columns 80 through 95. The third pair supplies terms 32 through 47.](figures/matmul-global-tiles.svg)
 
-A **tile** is a rectangular piece of a matrix. For one round we need a `16 × 16` tile from each input. Those **512 floats** supply all `256 × 16 = 4,096` multiply-adds in the output tile for that round. Lesson 9's kernel requests two global operands per multiply-add, or **8,192 individual float loads**. We can have each thread load one A and one B value, then let its neighbors read them. That brings the block's global input load count down to 512, a factor of **16**.
+For one round we need a `16 × 16` tile from each input. Those **512 floats** supply all `256 × 16 = 4,096` multiply-adds in the output tile for that round. Lesson 9's kernel requests two global operands per multiply-add, or **8,192 individual float loads**. We can have each thread load one A and one B value, then let its neighbors read them. That brings the block's global input load count down to 512, a factor of **16**.
 
 **Shared memory** is scratch space on the GPU that threads in one block can access. The program chooses which values to copy there, when to read them, and when to replace them. The hardware-managed caches still operate on global accesses. A count of individual loads in our code and a count of transactions reaching main memory measure different things.
 
@@ -18,12 +24,12 @@ The first **block barrier** makes every thread wait until all the loads into sha
 
 ## The whole kernel
 
-**From the host:** `a`, `b`, `c` are global buffer views, `n = 512` sets the B and C row width, `K = 256` sets the A row width and dot-product length, `width = 16` sets the tile edge, and `blockCols = 32` locates the block. This version requires `m`, `n` and `K` to be multiples of `width`. The host checks that before launching. This lets every thread participate through both barriers, including threads on the last tile.
+**From the host:** `a`, `b`, `c` are global buffer views, `N = 512` sets the B and C row width, `K = 256` sets the A row width and dot-product length, `width = 16` sets the tile edge, and `blockCols = 32` locates the block. This version requires `M`, `K` and `N` to be multiples of `width`. The host checks that before launching. This lets every thread participate through both barriers, including threads on the last tile.
 
-**From the launch:** ILGPU supplies `Grid.Index` and `Group.Index`. The kernel derives local and global coordinates as in Lesson 9. `MaxWidth` is a class constant of 16 used to reserve two fixed-capacity shared arrays. Each contains 256 floats per block. The outer loop sets `start` to 0, 16, 32, …, 240. The inner loop's `j` selects a term from 0 to 15 inside the current pair of tiles.
+**From the launch:** ILGPU supplies `Grid.Index` and `Group.Index`. Dividing the local thread ID by the tile width gives its row inside the tile. The remainder gives its column. Adding those coordinates to the tile origin locates the output. `MaxWidth` is a class constant of 16 used to reserve two fixed-capacity shared arrays. Each contains 256 floats per block. The outer loop sets `start` to 0, 16, 32, …, 240. The inner loop's `j` selects a term from 0 to 15 inside the current pair of tiles.
 
 ```csharp
-internal static void Tiled(View a, View b, View c, int n, int K,
+internal static void Tiled(View a, View b, View c, int K, int N,
     int width, int blockCols)
 {
     int block = (int)Grid.Index;
@@ -38,7 +44,7 @@ internal static void Tiled(View a, View b, View c, int n, int K,
     for (int start = 0; start < K; start += width)
     {
         tileA[Group.Index] = a[row * K + start + localCol];
-        tileB[Group.Index] = b[(start + localRow) * n + col];
+        tileB[Group.Index] = b[(start + localRow) * N + col];
         Group.Barrier();
 
         for (int j = 0; j < width; j++)
@@ -46,7 +52,7 @@ internal static void Tiled(View a, View b, View c, int n, int K,
 
         Group.Barrier();
     }
-    c[row * n + col] = sum;
+    c[row * N + col] = sum;
 }
 ```
 
@@ -54,17 +60,15 @@ You can check the three different row widths in the load and multiply lines. In 
 
 ## What showed up on the clock
 
-On the 3,072-square GPU chart, shared tiles brought the columns-first time from **62.23 to 47.84 ms**. The rectangular layer in our diagrams does much less work; let's measure it too.
+On the 3,072-square GPU chart, the flat across-row kernel took **104.83 ms** and the shared-tile kernel took **49.17 ms**. This comparison includes the new block shape and the cooperative loads. The rectangular layer does much less work, so let's time it too.
 
-Run the [GPU example](08-gpu-matrix-product.md#run-the-comparison) with `10` as the final argument. The small tiled check prints rows `20  24` and `46  54`. The large run verifies all 196,608 results. Here's what happened when we timed that larger product twice on the M4 Max, using the same Release build. Each entry is a median in milliseconds.
+Run the [rectangular example](08-gpu-matrix-product.md#run-the-comparison) with `10` as the final argument. The small tiled check prints rows `20  24` and `46  54`. The large run verifies all 196,608 results. Each entry below is the median of 15 calls after warm-up on the Apple M4 Max.
 
-| Measurement | Columns first | Shared tiles |
+| Measurement | Flat, across a row | Shared tiles |
 |---|---:|---:|
-| Host to host, first rectangular run | 0.790 | 0.689 |
-| Resident, first rectangular run | 0.210 | 0.224 |
-| Host to host, repeat run | 0.659 | 0.567 |
-| Resident, repeat run | 0.229 | 0.207 |
+| Host to host | 1.189 ms | 0.719 ms |
+| Resident | 0.349 ms | 0.223 ms |
 
-The reduction in global load requests follows directly from the algorithm. The resident timings are close enough that the order flipped on the repeat. The earlier kernel already benefits from coalescing and caches. The tiled kernel adds shared reads, writes and barriers. Timing tells us their combined cost on this machine; assigning cycles to any one of those operations would take a profiler.
+The reduction in individual global loads follows from the algorithm. The flat kernel already benefits from coalescing and caches. The tiled kernel adds shared reads, writes and barriers. The timings give their combined effect on this machine.
 
 We still issue two **shared** reads for every multiply in the inner loop. In [Lesson 11](11-reading-a-matmul-kernel.md) you'll see what another GPU programmer did about those reads.

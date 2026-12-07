@@ -1,65 +1,88 @@
 # 7. How fast is one matrix multiply?
 
-**86 ms, 62 ms, 48 ms.** Three kernels multiplied the same pair of 3,072 × 3,072 matrices on the same GPU. All three computed the same 9,437,184 answers. In the first version each thread takes one answer and runs the familiar dot-product loop. The next two versions change how threads get the numbers for that loop.
+**163 ms, 105 ms, 49 ms.** Three GPU kernels multiplied the same pair of 3,072 × 3,072 matrices. They produced the same 9,437,184 answers on the same Apple M4 Max. Here's the naïve version in one sentence: each thread owns one output cell, walks across one row of the first matrix and down one column of the second, and adds up the pairwise products.
 
-![GPU throughput on an Apple M4 Max with resident inputs. One thread per output reaches 675 GFLOP/s in 85.92 ms. Assigning neighboring output columns reaches 932 GFLOP/s in 62.23 ms. Reusing shared tiles reaches 1,212 GFLOP/s in 47.84 ms.](figures/matmul-gpu-throughput.svg)
+![Three GPU kernels on the same square product. Numbering threads down a column gives 355 GFLOP/s in 163.19 ms. Numbering them across a row gives 553 GFLOP/s in 104.83 ms. Sharing input tiles gives 1,179 GFLOP/s in 49.17 ms.](figures/matmul-gpu-throughput.svg)
 
-Read the bars as **GFLOP/s**, billions of floating-point operations per second. Count one multiplication and one addition per term. Each bar represents the same `2 × 3072³ ≈ 58 billion` operations, so a longer bar means a shorter wait. Just reassigning neighboring threads to neighboring output columns gave **1.38×** the throughput. Letting a block share input tiles gave another **1.30×**, for **1.80× overall**. That's a sizable reward for understanding where the operands live.
+All three give each thread one output cell. In the first kernel, neighboring threads get cells **down a column** of the answer. In the second, they get cells **across a row**. That small change cuts the time from 163.19 to 104.83 milliseconds. Divide the old time by the new one and you get a **1.56× speedup**. In the third kernel, threads also share pieces of the inputs they need in common. That brings the total speedup to **3.32×**.
 
-**Run the chart on your GPU.** From the [GPU example directory](examples/08-gpu-matmul/) with the .NET 10 SDK, pick the backend you used in Lesson 5.
-
-| Metal | CUDA | OpenCL |
-|---|---|---|
-| `dotnet run -c Release -- square` | `dotnet run -c Release -p:ILGPUBackend=Cuda -- square` | `dotnet run -c Release -p:ILGPUBackend=OpenCL -- square` |
-
-The chart is one Apple M4 Max run. All three kernels use 16 × 16 blocks. The inputs and output buffer are already on the GPU when the timer starts. The program rotates kernel order, warms up each version three times, and takes the median of nine launches per version. Each timing includes dispatch and the wait for completion. Upload, readback, and result checks happen outside the timer. Your run prints both milliseconds and GFLOP/s. [Measurement code](examples/08-gpu-matmul/GpuComparisons.cs)
+The bars show **throughput** in GFLOP/s (billions of floating-point operations per second). Count one multiply and one add per term and each kernel does `2 × 3072³ ≈ 58 billion` operations. Doing that much work in less time gives you a longer bar. The inputs and output buffer were already on the GPU. Each time is the median of nine launches after warm-up, including the wait for the answer. [Run the square GPU benchmark](08-gpu-matrix-product.md#run-the-comparison)
 
 ## The product inside a dense layer
 
-For the drawings, let’s use a rectangular layer so each dimension has a distinct job. Take 384 examples with 256 input features apiece. Each of 512 output units has a learned weight for each input feature. One row of **A** holds an example. One column of **B** holds a unit's weights. Their dot product gives one weighted sum in **C**, before any bias or activation. We'll use synthetic inputs and weights so we can check the answers.
+We'll write our first GPU matrix-multiplication kernel in Lesson 8. For the rest of this lesson, let's switch to **ordinary C# on the CPU** and write the matrix product those kernels have to get right.
 
-![A has 384 rows and 256 columns. Row 50 pairs with column 87 of the 256 by 512 weight matrix B to produce C at row 50, column 87. Stepping through the pairs advances one float in A and 512 in B.](figures/matmul-dot-product.svg)
+Let's use a neural network as our example and look at the inputs, weights, and outputs of one dense layer. Each output unit has a weight for every input feature. Multiplying a batch of inputs by the weights gives us one weighted sum per example and output unit, before any bias or activation. We'll use rectangular matrices and synthetic values so we can trace a single answer.
 
-For `C[50,87]` the first pair is `−3 × 2` and the second is `0 × 2`. Add all 256 products and this entry is **−100**. The driver computes **384 × 512 = 196,608** such entries, or **50,331,648 multiply-adds**. That's one matrix product in one layer.
+| Dimension | Meaning in this layer |
+|---|---|
+| `M = 384` | Examples in the batch |
+| `K = 256` | Input features per example, and weights per output unit |
+| `N = 512` | Output units in the layer |
+
+That gives us **A** (inputs, `M × K`), **B** (weights, `K × N`), and **C** (outputs, `M × N`). To compute `C[row,col]`, hold the example `row` and output unit `col` fixed. Lowercase **`k`** is the feature index. It runs from 0 through `K − 1`, pairing `A[row,k]` with `B[k,col]`. Multiply each pair and add the products. That's a **dot product**.
+
+![A is M by K, B is K by N, and C is M by N. As feature index k advances, row 50 of A pairs with column 87 of B to form C at row 50, column 87.](figures/matmul-dot-product.svg)
+
+For `C[50,87]` the first pair is `−3 × 2` and the second is `0 × 2`. Add all 256 products and you get **−100**. Our layer computes **384 × 512 = 196,608** such entries, or **50,331,648 multiply-adds**.
 
 ## Three loops and two different walks through memory
 
-The caller supplies the flat arrays `a` and `b` and their dimensions. In the code, `m = 384` is the number of input rows, `n = 512` the number of output columns, and `K = 256` the number of terms per answer. The loop counters `row`, `col`, and lowercase `k` select an example, an output unit, and one term. Each matrix is stored **row-major**: the next row starts immediately after the previous one.
+Here's the straightforward CPU method. Its caller supplies the arrays `a` and `b` and the dimensions `M`, `K`, and `N` from the drawing. We store each matrix **row-major**: the next row starts immediately after the previous one.
 
 ```csharp
-public static float[] Multiply(float[] a, float[] b, int m, int n, int K)
+public static float[] Multiply(float[] a, float[] b, int M, int K, int N)
 {
-    var c = new float[m * n];
-    for (int row = 0; row < m; row++)
+    var c = new float[M * N];
+    for (int row = 0; row < M; row++)
     {
-        for (int col = 0; col < n; col++)
+        for (int col = 0; col < N; col++)
         {
             float sum = 0;
             for (int k = 0; k < K; k++)
-                sum += a[row * K + k] * b[k * n + col];
-            c[row * n + col] = sum;
+                sum += a[row * K + k] * b[k * N + col];
+            c[row * N + col] = sum;
         }
     }
     return c;
 }
 ```
 
-Follow the highlighted cell in the drawing. `a[50*256 + k]` walks across a row at offsets 12800, 12801, 12802. `b[k*512 + 87]` walks down a column at offsets 87, 599, 1111. Those B reads are **2,048 bytes apart**. A cache fetch brings nearby weights along with each requested weight. The obvious inner loop jumps past them to reach the next row.
+Zoom in on the multiply `A[50,37] * B[37,87]`. (37 is arbitrary!) We'll follow that same pair through both programs. Let's assume arrays start on cache-lines, and lines are 64 bytes. Each outlined strip is one line. Teal marks the cells the loop uses during the illustrated pass. Amber shows whole lines. The colors trace accesses; whether a line is still in cache depends on what else has run. [Lesson 2's cache-line drawing](02-processor-basics.md#cache-line-floats)
+
+![With row 50 and column 87 fixed, A reads consecutive features across two cache lines. B uses column 87 in a different line on each successive row. After all 256 terms, the loop writes one finished sum to C at row 50, column 87.](figures/matmul-cache-dot.svg)
+
+Pause the first loop at `k = 37`. In A we've crossed from the line holding features 16–31 into the one holding 32–47. The next few values in A are on the same line and already in L1. In B we've just used column 87 of row 37. The next weight is **2,048 bytes away**, in row 38. Each B line in the drawing supplies just **one of its sixteen floats** to this dot product. Column 88 could use those same lines, but its turn comes only after column 87 is finished. For large enough matrices, those lines won't be in cache anymore by the time we get there.
 
 In a second CPU implementation we switch the `col` and `k` loops. Here `c` starts as a zero-filled result array. Each pass of the inner loop adds one input's contribution to an entire row of outputs:
 
 ```csharp
-for (int row = 0; row < m; row++)
+for (int row = 0; row < M; row++)
 {
     for (int k = 0; k < K; k++)
     {
         float input = a[row * K + k];
-        for (int col = 0; col < n; col++)
-            c[row * n + col] += input * b[k * n + col];
+        for (int col = 0; col < N; col++)
+            c[row * N + col] += input * b[k * N + col];
     }
 }
 ```
 
-Now one value of `input` feeds 512 updates, and both `b` and `c` advance one float at a time. That's a concrete use for the neighboring floats in a cache line. Every output still accumulates its terms in the same order. [Lesson 2's cache-line drawing](02-processor-basics.md#cache-line-floats)
+![With row 50 and feature 37 fixed, the CPU loads one A value. As col reaches 87, it has read across B row 37 and updated the matching partial sums across C row 50. The next B and C cells are in the same two lines just used.](figures/matmul-cache-sweep.svg)
 
-For a pencil-sized check, run `dotnet run -c Release` in the [CPU example directory](examples/07-matmul/). Both loop orders compute the same `2 × 3` output, with rows `20  24  8` and `46  54  16`. In [Lesson 8](08-gpu-matrix-product.md) we'll let the launch choose the output cell and keep the dot product inside its owner thread.
+Same matrix windows, same multiply. This time `input` already holds `A[50,37]`. Keep it for all 512 columns. Follow the teal cells on **row 37 of B**: columns 64–79 use an entire cache line, and columns 80–87 use the first half of the next. When `col` advances to 88, its weight is **four bytes away**, in that same line.
+
+Look directly below B at **row 50 of C**. The loop reads, adds to, and writes consecutive partial sums. At column 87 it has added feature 37's contribution to `C[50,87]`; next it updates `C[50,88]`. When the outer `k` loop advances to 38, we load the next A value, move down to the next B row, and sweep **the same C row** again. Each output accumulates its 256 terms in the same order as before.
+
+For a pencil-sized check, run `dotnet run -c Release` in the [CPU example directory](examples/07-matmul/). Both loop orders compute the same `2 × 3` output, with rows `20  24  8` and `46  54  16`.
+
+## What did changing the CPU loop order buy us?
+
+Here are the times for the **rectangular layer in the drawing**: `(384 × 256) × (256 × 512)`. Both methods ran on one CPU thread on the Apple M4 Max, starting with the input arrays in CPU memory and returning a newly allocated output array. These are medians of 15 Release calls per method after three warm-ups. [Run the rectangular comparison](08-gpu-matrix-product.md#run-the-comparison)
+
+| CPU loop order | What the innermost loop reads from B | Time per product |
+|---|---|---:|
+| `row, col, k` | One column, 2,048 bytes between weights | **31.983 ms** |
+| `row, k, col` | One row, 4 bytes between weights | **26.699 ms** |
+
+Same CPU, same 50 million multiply-adds. Changing the walk through memory gave us about **1.20×** the throughput. Keep the **31.983 ms** time for the straightforward version. In [Lesson 8](08-gpu-matrix-product.md) we'll give its dot-product loop to a GPU thread and time this same rectangular product again.

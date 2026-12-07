@@ -12,7 +12,7 @@ Some declarations are just above the excerpt in the [complete Kernel 3 source](h
 
 | Names in the listing | Who supplies them and what they locate |
 |---|---|
-| `M, N, K` and pointers `A, B, C` | The caller passes the dimensions and the starting addresses of the three global arrays. The row widths are `K`, `N` and `N`, respectively. |
+| `M, K, N` and pointers `A, B, C` | The caller passes the dimensions and the starting addresses of the three global arrays. The row widths are `K`, `N` and `N`, respectively. |
 | `BLOCKSIZE` | The caller selects a compile-time tile width. Picture our width of 16 as you trace it. |
 | `cRow, cCol` | CUDA supplies a 2D block index. His code assigns `blockIdx.x` to the **block row** and `blockIdx.y` to the **block column**. Our block 101 corresponds to `(3,5)`. |
 | `threadRow, threadCol` | CUDA supplies `threadIdx.x`, the local ID for his 1D block. He divides it by the tile width for the local row and takes the remainder for the column. ID 39 gives `(2,7)`. |
@@ -28,7 +28,7 @@ A C++ pointer to `float` holds a starting address. Adding 16 advances it by **16
 |---|---|
 | `start += width` moves the next A load 16 columns right. | `A += BLOCKSIZE` advances the A pointer by 16 floats. |
 | The same `start` moves the next B load 16 rows down. | `B += BLOCKSIZE * N` advances the B pointer by `16 × 512 = 8,192` floats. |
-| `c[row*n + col]` uses the original buffer and global coordinates. | The C pointer stays at the tile origin. Its final subscript uses local row and column, still with global row width `N`. |
+| `c[row*N + col]` uses the original buffer and global coordinates. | The C pointer stays at the tile origin. Its final subscript uses local row and column, still with global row width `N`. |
 
 By the third round the A pointer begins at offset **12320** and the B pointer at **16464**. Thread 39 fills its slot in each shared array, waits at `__syncthreads()` (our `Group.Barrier()`), and uses the shared values in its dot product. He advances his global pointers before doing the multiplies. That's safe because the round's inputs are already in shared memory. The second barrier protects those inputs until all readers finish.
 

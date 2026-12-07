@@ -1,66 +1,29 @@
 # 9. What do neighboring threads read?
 
-We can change two lines in the kernel and leave every dot product alone. On the 3,072-square benchmark those lines brought the time from **85.92 to 62.23 ms**. To see what changed, return to our rectangular layer drawing. Pause the loop at `k = 32` and look across four threads in block 101. Follow their A load together, then their B load together.
+Our first CPU program computed one dot product at a time. For `C[50,87]`, it read `B[37,87]`, then jumped **2,048 bytes** to `B[38,87]`. Fetching a cache line brought in neighboring weights, but that dot product used just one of them. In Lesson 8 we gave exactly that dot product to a GPU thread. It makes exactly the same jump. So why does it work well on the GPU?
 
-![Four lanes in block 101. Rows-first assignments request A offsets 12320, 12576, 12832 and 13088, then all request B offset 16464. Columns-first assignments share one A offset and request four adjacent B floats.](figures/matmul-lane-addresses.svg)
+## Follow four weights at k = 37
 
-**Left panel.** The block starts at `C[48,80]`. In Lesson 8 local IDs 0 through 3 own rows 48 through 51 of column 80. The first lane loads `a[48*256 + 32]` at offset **12320**. One row below, the next lane needs offset **12576**, a full 1,024 bytes away. All four lanes then load the same `b[32*512 + 80]`.
+Freeze the GPU just as thread 25,687 reads `B[37,87]`. It owns `C[50,87]`. The three threads to its left own columns 84, 85, and 86 of that same output row. Follow the four numbered cells from C back to B.
 
-**Right panel.** Number the same threads *across* row 48. The four A requests now meet at offset 12320. The B requests land at **16464, 16465, 16466, 16467**. Even the final C stores are adjacent. One thread still walks down B as `k` advances. Its neighbors now walk down adjacent columns alongside it.
+![Four threads computing columns 84–87 of C row 50 request the same A[50,37] and four adjacent weights B[37,84] through B[37,87]. The CPU row sweep visits those weights in succession. The GPU threads request them together.](figures/matmul-lane-addresses.svg)
 
-Device buffers live in **global memory**. When threads execute a load together, the GPU services their addresses in chunks. Requests hitting the same chunk can share a memory transaction. This combining is called **coalescing**. Four nearby floats use more of a fetched chunk than four floats separated by 1,024 bytes each. Alignment, the other lanes' addresses, and caches affect the traffic that ultimately reaches main memory. The drawing shows the first four lanes; an NVIDIA warp contains 32.
+Those four B weights sit side by side, four bytes apart. When the threads execute their B load together, the GPU can serve nearby addresses in the same aligned chunk of **global memory** with a single memory transaction. That’s **coalescing**. The neighboring floats fetched with a weight are useful immediately because neighboring threads asked for them. When `k` advances to 38, all four threads jump to the next row of B and use four adjacent weights there, too.
 
-## Where the two changed lines get their numbers
+We’ve now seen these very same weights three ways. **Follow one GPU thread through time** and you see Lesson 7’s first CPU loop walking down a column of B. **Look across GPU threads at one instant** and you see the four weights that Lesson 7’s second CPU loop read in successive iterations of `col`. Each GPU thread can keep the familiar dot-product loop and accumulate its own sum. [Lesson 7’s CPU row sweep](07-matrix-multiplication.md#three-loops-and-two-different-walks-through-memory)
 
-`m`, `n`, `K`, `width`, `blockCols` and the three buffer views come from the [same host launch](08-gpu-matrix-product.md#the-host-chooses-the-launch). ILGPU supplies `Grid.Index` and `Group.Index`. In `ColsFirst` we divide the local ID by `width` to get `localRow` and take its remainder to get `localCol`. For our recurring cell `C[50,87]`, local coordinates `(2,7)` now belong to thread **39** (`2*16 + 7`). The same cell belonged to thread **114** in `RowsFirst`.
+Now look at the cell marked **All** in A. All four highlighted outputs use `A[50,37]`. So does every other output in row 50. In the next lesson we’ll see how a block can load that input once and share it. [Lesson 10, Sharing a tile](10-gpu-shared-tiles.md)
 
-```csharp
-internal static void ColsFirst(View a, View b, View c, int m, int n, int K,
-    int width, int blockCols)
-{
-    int block = (int)Grid.Index;
-    int localRow = Group.Index / width;
-    int localCol = Group.Index % width;
-    int row = (block / blockCols) * width + localRow;
-    int col = (block % blockCols) * width + localCol;
-    if (row >= m || col >= n)
-        return;
+---
 
-    float sum = 0;
-    for (int k = 0; k < K; k++)
-        sum += a[row * K + k] * b[k * n + col];
-    c[row * n + col] = sum;
-}
-```
+## Optional experiment — what if neighboring threads went down C?
 
-`row` and `col` locate the output. Each thread initializes `sum` and advances `k` itself. Both kernels reach the same 256 operand pairs for `C[50,87]` and produce **−100**. The memory layout stayed row-major throughout; assigning work differently changed the addresses issued together.
+Suppose we gave consecutive threads rows 50 through 53 of **column 87** of C. The thread computing `C[50,87]` would still use `A[50,37] × B[37,87]`. Look at what its three neighbors would need at the same instruction.
 
-## Change the length of a row
+![Four threads computing rows 50–53 of C column 87 all read B[37,87], but their A inputs sit in column 37 of four different rows, 1,024 bytes apart.](figures/matmul-down-column.svg)
 
-Keep the output fixed at **2,048 rows × 2,048 columns**. First give each row of A 2,048 features. Then increase `K` to **2,064**, adding 16 features to each input and 16 corresponding rows to B. The two products use the same values for the first 2,048 terms. The block still owns a 16 × 16 output tile, and each cell now takes just **0.78% more arithmetic**.
+All four threads request the same B weight. Their A requests, however, land in four different rows. Each row of A contains 256 floats, so those addresses are **1,024 bytes apart**. Each fetched chunk supplies just one float to this group of four. That brings back the wasted space we saw in the first CPU loop, this time on **A**. The final writes to C are also a row apart.
 
-Freeze the first block at `k = 0` and follow the same four lanes as in the drawing. Here are the actual flat offsets each load requests. A **row stride** is the distance from one row's start to the next, in floats.
+On the rectangular layer we just drew, Lesson 8 measured **0.349 ms across a row** and **0.405 ms down a column** on the Apple M4 Max. Both times start with the inputs already on the GPU and run from kernel launch through completion. Now look back at Lesson 7’s larger, 3,072-square product on the same GPU. Across a row took **104.83 ms** and down a column took **163.19 ms**. Assigning neighboring threads down a column made the same multiplication take **56% longer**.
 
-| Load, local IDs 0–3 | K = 2,048 | K = 2,064 |
-|---|---|---|
-| Rows first, A | 0, 2048, 4096, 6144 | 0, 2064, 4128, 6192 |
-| Columns first, A | 0, 0, 0, 0 | 0, 0, 0, 0 |
-| Rows first, B | 0, 0, 0, 0 | 0, 0, 0, 0 |
-| Columns first, B | 0, 1, 2, 3 | 0, 1, 2, 3 |
-
-In the rows-first kernel, neighboring lanes reading A are now **8,256 bytes apart** instead of **8,192**. In the columns-first kernel those lanes still share an A value. Changing `K` moves the start of later A rows in both kernels. B still has 2,048 columns, so its row stride stays the same.
-
-From [the GPU example directory](examples/08-gpu-matmul/) run the command for your backend:
-
-| Metal | CUDA | OpenCL |
-|---|---|---|
-| `dotnet run -c Release -- stride` | `dotnet run -c Release -p:ILGPUBackend=Cuda -- stride` | `dotnet run -c Release -p:ILGPUBackend=OpenCL -- stride` |
-
-| Resident GPU time on an Apple M4 Max | K = 2,048 | K = 2,064 | Time ratio, longer / shorter K |
-|---|---:|---:|---:|
-| Rows first | 15.42 ms | 24.42 ms | 1.58× |
-| Columns first | 14.45 ms | 14.56 ms | 1.01× |
-
-The program uses the same timing method as the square chart. Read its **last two ratios** as changes in elapsed time: 1.58 means the longer row took about 58% more time on this run. That is a striking cost for 0.78% more arithmetic. The address trace shows exactly which stride changed. Pinning the extra time on a particular cache or memory transaction would require hardware counters. Keep the GPU name with your measurements so you can compare with someone running a different device.
-
-Look at the single A address in the right panel. All sixteen threads across that row need that value. Sixteen threads down an output column also need the same B value. In [Lesson 10](10-gpu-shared-tiles.md) we'll use that pattern to decide what an entire block should load.
+Run the `square` benchmark on your machine to compare its first two rows. [Commands for your backend](examples/README.md#run-the-square-gpu-benchmark) · [Both kernel methods](examples/08-gpu-matmul/MatrixKernels.cs)

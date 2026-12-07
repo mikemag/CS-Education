@@ -2,67 +2,63 @@ using ILGPU;
 using ILGPU.Runtime;
 using View = ILGPU.Runtime.ArrayView1D<float, ILGPU.Stride1D.Dense>;
 
+enum MatrixKernel { AcrossRow, DownColumn, Tiled }
+
 static class MatrixKernels
 {
     public const int MaxWidth = 16;
 
-    public static void Launch(AcceleratorStream stream, int lesson, int width,
-        int m, int n, int K, View a, View b, View c)
+    public static void Launch(AcceleratorStream stream, MatrixKernel kernel, int width,
+        int M, int K, int N, View a, View b, View c)
     {
-        int blockRows = (m + width - 1) / width;
-        int blockCols = (n + width - 1) / width;
-        var config = new KernelConfig(blockRows * blockCols, width * width);
-        switch (lesson)
+        if (kernel != MatrixKernel.Tiled)
         {
-            case 8:
-                stream.Launch(in config, _ => RowsFirst(a, b, c, m, n, K, width, blockCols));
-                break;
-            case 9:
-                stream.Launch(in config, _ => ColsFirst(a, b, c, m, n, K, width, blockCols));
-                break;
-            case 10:
-                if (width > MaxWidth || m % width != 0 || n % width != 0 || K % width != 0)
-                    throw new System.ArgumentException("Use whole tiles within the shared arrays.");
-                stream.Launch(in config, _ => Tiled(a, b, c, n, K, width, blockCols));
-                break;
+            const int threadsPerBlock = 64;
+            int blockCount = (M * N + threadsPerBlock - 1) / threadsPerBlock;
+            var flatConfig = new KernelConfig(blockCount, threadsPerBlock);
+            if (kernel == MatrixKernel.AcrossRow)
+                stream.Launch(in flatConfig, _ => MultiplyOneOutput(a, b, c, K, N));
+            else
+                stream.Launch(in flatConfig, _ => MultiplyDownColumn(a, b, c, M, K, N));
+            return;
         }
+
+        if (width > MaxWidth || M % width != 0 || N % width != 0 || K % width != 0)
+            throw new System.ArgumentException("Use whole tiles within the shared arrays.");
+        int blockCols = N / width;
+        var config = new KernelConfig((M / width) * blockCols, width * width);
+        stream.Launch(in config, _ => Tiled(a, b, c, K, N, width, blockCols));
     }
 
-    internal static void RowsFirst(View a, View b, View c, int m, int n, int K,
-        int width, int blockCols)
+    internal static void MultiplyOneOutput(View a, View b, View c, int K, int N)
     {
-        int block = (int)Grid.Index;
-        int localRow = Group.Index % width;
-        int localCol = Group.Index / width;
-        int row = (block / blockCols) * width + localRow;
-        int col = (block % blockCols) * width + localCol;
-        if (row >= m || col >= n)
+        long outputIndex = Grid.Index * Group.Dimension + Group.Index;
+        if (outputIndex >= c.Length)
             return;
+        long row = outputIndex / N;
+        long col = outputIndex % N;
 
         float sum = 0;
         for (int k = 0; k < K; k++)
-            sum += a[row * K + k] * b[k * n + col];
-        c[row * n + col] = sum;
+            sum += a[row * K + k] * b[k * N + col];
+        c[outputIndex] = sum;
     }
 
-    internal static void ColsFirst(View a, View b, View c, int m, int n, int K,
-        int width, int blockCols)
+    internal static void MultiplyDownColumn(View a, View b, View c, int M, int K, int N)
     {
-        int block = (int)Grid.Index;
-        int localRow = Group.Index / width;
-        int localCol = Group.Index % width;
-        int row = (block / blockCols) * width + localRow;
-        int col = (block % blockCols) * width + localCol;
-        if (row >= m || col >= n)
+        long threadId = Grid.Index * Group.Dimension + Group.Index;
+        if (threadId >= c.Length)
             return;
+        long row = threadId % M;
+        long col = threadId / M;
 
         float sum = 0;
         for (int k = 0; k < K; k++)
-            sum += a[row * K + k] * b[k * n + col];
-        c[row * n + col] = sum;
+            sum += a[row * K + k] * b[k * N + col];
+        c[row * N + col] = sum;
     }
 
-    internal static void Tiled(View a, View b, View c, int n, int K,
+    internal static void Tiled(View a, View b, View c, int K, int N,
         int width, int blockCols)
     {
         int block = (int)Grid.Index;
@@ -77,7 +73,7 @@ static class MatrixKernels
         for (int start = 0; start < K; start += width)
         {
             tileA[Group.Index] = a[row * K + start + localCol];
-            tileB[Group.Index] = b[(start + localRow) * n + col];
+            tileB[Group.Index] = b[(start + localRow) * N + col];
             Group.Barrier();
 
             for (int j = 0; j < width; j++)
@@ -85,6 +81,6 @@ static class MatrixKernels
 
             Group.Barrier();
         }
-        c[row * n + col] = sum;
+        c[row * N + col] = sum;
     }
 }

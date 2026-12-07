@@ -14,7 +14,7 @@ if (!numericLesson && mode is not ("square" or "stride"))
 }
 
 using var context = Context.CreateDefault();
-var backend = RowsFirst_CompiledKernel.GeneralAcceleratorType;
+var backend = MultiplyOneOutput_CompiledKernel.GeneralAcceleratorType;
 var gpu = context.Devices.FirstOrDefault(d => d.AcceleratorType == backend &&
     (d is not CLDevice cl || (cl.DeviceType & CLDeviceType.CL_DEVICE_TYPE_GPU) != 0))
     ?? throw new InvalidOperationException($"No {backend} GPU found. Check the Lesson 5 GPU setup.");
@@ -34,49 +34,62 @@ if (mode == "stride")
 
 float[] a = [1, 2, 1, 0, 3, 4, 0, 1];
 float[] b = [5, 6, 1, 7, 8, 2, 1, 2, 3, 3, 4, 5];
-CheckCase(2, 3, 4, a, b, 2, Math.Min(lastLesson, 9), false);
+CheckCase(2, 4, 3, a, b, 2, Math.Min(lastLesson, 9), false);
 if (lastLesson == 10)
-    CheckCase(2, 2, 4, a, [5, 6, 7, 8, 1, 2, 3, 4], 2, 10, false);
+    CheckCase(2, 4, 2, a, [5, 6, 7, 8, 1, 2, 3, 4], 2, 10, false);
 
-const int m = 384, n = 512, K = 256;
+const int M = 384, K = 256, N = 512;
 var random = new Random(7);
-CheckCase(m, n, K, GpuComparisons.Inputs(random, m * K), GpuComparisons.Inputs(random, K * n),
+CheckCase(M, K, N, GpuComparisons.Inputs(random, M * K), GpuComparisons.Inputs(random, K * N),
     16, lastLesson, true);
 return 0;
 
-void CheckCase(int rows, int cols, int inner, float[] left, float[] right,
+void CheckCase(int M, int K, int N, float[] left, float[] right,
     int width, int through, bool measure)
 {
-    float[] expected = MatrixMath.Multiply(left, right, rows, cols, inner);
+    float[] expected = MatrixMath.Multiply(left, right, M, K, N);
     if (measure)
     {
-        Report("CPU row, col, k", () => MatrixMath.Multiply(left, right, rows, cols, inner), expected);
-        Report("CPU row, k, col", () => MatrixMath.MultiplyAcrossColumns(left, right, rows, cols, inner), expected);
-        if (rows > 50 && cols > 87)
-            Console.WriteLine($"C[50,87] = {expected[50 * cols + 87]}");
+        Report("CPU row, col, k", () => MatrixMath.Multiply(left, right, M, K, N), expected);
+        Report("CPU row, k, col", () => MatrixMath.MultiplyAcrossColumns(left, right, M, K, N), expected);
+        if (M > 50 && N > 87)
+            Console.WriteLine($"C[50,87] = {expected[50 * N + 87]}");
     }
     var stream = accelerator.DefaultStream;
     using var da = stream.Allocate1D(left);
     using var db = stream.Allocate1D(right);
     for (int lesson = 8; lesson <= through; lesson++)
     {
+        MatrixKernel kernel = lesson switch
+        {
+            8 => MatrixKernel.AcrossRow,
+            9 => MatrixKernel.DownColumn,
+            10 => MatrixKernel.Tiled,
+            _ => throw new ArgumentOutOfRangeException(nameof(lesson))
+        };
+        string mapping = kernel switch
+        {
+            MatrixKernel.AcrossRow => "across a row",
+            MatrixKernel.DownColumn => "down a column",
+            _ => "shared tiles"
+        };
         var unwritten = new float[expected.Length];
         Array.Fill(unwritten, float.NaN);
         using var dc = stream.Allocate1D(unwritten);
-        void Run() => MatrixKernels.Launch(stream, lesson, width, rows, cols, inner,
+        void Run() => MatrixKernels.Launch(stream, kernel, width, M, K, N,
             da.View, db.View, dc.View);
         Run();
         stream.Synchronize();
         float[] actual = dc.GetAsArray1D();
         for (int i = 0; i < actual.Length; i++)
             if (actual[i] != expected[i])
-                throw new Exception($"Lesson {lesson}, C[{i / cols},{i % cols}]: expected {expected[i]}, got {actual[i]}.");
+                throw new Exception($"Lesson {lesson}, C[{i / N},{i % N}]: expected {expected[i]}, got {actual[i]}.");
 
-        Console.WriteLine($"Lesson {lesson}: verified {rows} x {cols} outputs (K = {inner}).");
+        Console.WriteLine($"Lesson {lesson}: verified {M} x {N} outputs (K = {K}).");
         if (!measure)
         {
-            for (int r = 0; r < rows; r++)
-                Console.WriteLine(string.Join("  ", actual.AsSpan(r * cols, cols).ToArray()));
+            for (int r = 0; r < M; r++)
+                Console.WriteLine(string.Join("  ", actual.AsSpan(r * N, N).ToArray()));
             continue;
         }
 
@@ -84,20 +97,20 @@ void CheckCase(int rows, int cols, int inner, float[] left, float[] right,
         {
             using var input = stream.Allocate1D(left);
             using var weights = stream.Allocate1D(right);
-            using var output = stream.Allocate1D<float>(rows * cols);
-            MatrixKernels.Launch(stream, lesson, width, rows, cols, inner,
+            using var output = stream.Allocate1D<float>(M * N);
+            MatrixKernels.Launch(stream, kernel, width, M, K, N,
                 input.View, weights.View, output.View);
             stream.Synchronize();
             return output.GetAsArray1D();
         }
 
-        Report($"GPU lesson {lesson}, host to host", HostToHost, expected);
+        Report($"GPU lesson {lesson} ({mapping}), host to host", HostToHost, expected);
         double residentMs = MedianMilliseconds(() =>
         {
             Run();
             stream.Synchronize();
         });
-        Console.WriteLine($"GPU lesson {lesson}, resident: {residentMs:F3} ms");
+        Console.WriteLine($"GPU lesson {lesson} ({mapping}), resident: {residentMs:F3} ms");
     }
 }
 
